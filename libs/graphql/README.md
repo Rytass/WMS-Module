@@ -28,7 +28,9 @@ import {
 
 @Module({
   imports: [
-    TypeOrmModule.forRoot({ /* ...db config... */ }),
+    TypeOrmModule.forRoot({
+      /* ...db config... */
+    }),
     WmsModuleGraphqlModule.forRootAsync({
       useFactory: async () => ({}),
       defaultLoaderSerialId: 'DEFAULT',
@@ -64,7 +66,7 @@ You register a **single** `GraphQLModule.forRootAsync(...)` of your own, mix you
 
 ## Custom entities
 
-Every entity option `WMSBaseModuleOptions` exposes reaches all the way down, so a downstream project's own tables can *be* the WMS tables — every resolver's DataLoader resolves against them too:
+Every entity option `WMSBaseModuleOptions` exposes reaches all the way down, so a downstream project's own tables can _be_ the WMS tables — every resolver's DataLoader resolves against them too:
 
 ```ts
 WmsModuleGraphqlModule.forRootAsync({
@@ -88,7 +90,7 @@ Override as few or as many as you like. Register them with TypeORM yourself (`Ty
 
 Every WMS root `@Query` / `@Mutation` is annotated with `@WmsOperation({ resource, action })` — a **host-neutral** permission requirement enforced by the library's own route-level `WmsAuthGuard`, which delegates the allow/deny decision to an `authChecker` **you** supply. The library never imports your auth system; you map WMS's `resource`/`action` onto whatever you use (Casbin, RBAC, JWT scopes…).
 
-> ⚠️ **Using a global guard (e.g. member-base's `CasbinGuard` as `APP_GUARD`)?** A deny-by-default global guard blankets *every* resolver in the schema, including WMS's, and rejects them all because they carry no host-specific metadata — "every WMS operation is forbidden". WMS fixes this by stamping each operation with a host-skip marker so your global guard **defers**, while `WmsAuthGuard` does the real enforcement. **You do not touch your global guard.**
+> ⚠️ **Using a global guard (e.g. member-base's `CasbinGuard` as `APP_GUARD`)?** A deny-by-default global guard blankets _every_ resolver in the schema, including WMS's, and rejects them all because they carry no host-specific metadata — "every WMS operation is forbidden". WMS fixes this by stamping each operation with a host-skip marker so your global guard **defers**, while `WmsAuthGuard` does the real enforcement. **You do not touch your global guard.**
 
 ```ts
 import { WmsModuleGraphqlModule } from '@rytass/wms-module-graphql';
@@ -147,6 +149,26 @@ Two things to know before you use it:
 
 Because the switches mutate process-global registration state, a process may register
 `WmsModuleGraphqlModule` **once**.
+
+## Scoping the stock queries
+
+`stockQueryScope` narrows which rows the five `stock:read` queries (`stock`, `stocks`,
+`stocksGroupedByMaterial`, `aggregatedStocks`, `changeLogs`) and the
+`Material.aggregatedStock` / `Loader.totalQuantity` fields return — totals included —
+without touching the write path's availability checks or direct `StockService` calls:
+
+```ts
+WmsModuleGraphqlModule.forRootAsync({
+  ...coreOptions,
+  stockQueryScope: async (qb, { stockAlias, context }) => {
+    qb.andWhere(`${stockAlias}."locationId" IN (:...scopeLocationIds)`, {
+      scopeLocationIds: await locationIdsOf(context), // never empty: `IN ()` is invalid
+    });
+  },
+});
+```
+
+See [integration guide §8.7](./docs/integration-guide.md#87-scoping-the-stock-queries-stockqueryscope).
 
 ## Inventory counting
 
@@ -216,7 +238,6 @@ Settling or cancelling the count releases the lock.
 ➡️ **Per-operation usage (繁體中文): [`docs/inventory-count.md`](./docs/inventory-count.md)** —
 every query and mutation with arguments, preconditions, errors and examples.
 
-
 ## Events & Hooks
 
 Intervene in and get notified about mutations. Every root mutation carries a typed **operation event** (`material.created`, `ship-inventory-order.shipped`, `inventory-count-order.settled`, …) and fans out **stock domain events** (`stock.allocated`, `stock.shipped`, `stock.count-gained`, …) driven by the `ChangeType` state machine. Wire two opt-in hook points via `forRootAsync`:
@@ -247,7 +268,9 @@ WmsModuleGraphqlModule.forRootAsync({
       await erp.markShipped(payload.id, payload.result, payload.actor);
     },
     // v2 with enrichStockEvents: materialId/batchId/locationId/loaderId also available
-    'stock.allocated': async ({ payload }) => { await erp.reserve(payload); },
+    'stock.allocated': async ({ payload }) => {
+      await erp.reserve(payload);
+    },
   },
 });
 ```
@@ -304,12 +327,12 @@ The schema is generated at boot via `autoSchemaFile` (above). Commit the resulti
 
 Full documentation is shipped inside this package under the `docs/` directory (available after `npm install`):
 
-| Document | Description |
-|---|---|
-| [`docs/integration-guide.md`](./docs/integration-guide.md) | Step-by-step wiring guide for NestJS + Next.js consumers |
-| [`docs/authorization.md`](./docs/authorization.md) | Complete resolver-authorization design & integration recipes (member-base / custom JWT / no-guard) |
-| [`docs/events.md`](./docs/events.md) | Mutation event/hook system — before-hooks (veto), post-commit after-listeners, complete event list, event-emitter bridge |
-| [`docs/inventory-count.md`](./docs/inventory-count.md) | 盤點 API 使用說明（繁體中文）— 3 支 query、9 支 mutation 的參數、前置狀態、錯誤與範例 |
+| Document                                                   | Description                                                                                                              |
+| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [`docs/integration-guide.md`](./docs/integration-guide.md) | Step-by-step wiring guide for NestJS + Next.js consumers                                                                 |
+| [`docs/authorization.md`](./docs/authorization.md)         | Complete resolver-authorization design & integration recipes (member-base / custom JWT / no-guard)                       |
+| [`docs/events.md`](./docs/events.md)                       | Mutation event/hook system — before-hooks (veto), post-commit after-listeners, complete event list, event-emitter bridge |
+| [`docs/inventory-count.md`](./docs/inventory-count.md)     | 盤點 API 使用說明（繁體中文）— 3 支 query、9 支 mutation 的參數、前置狀態、錯誤與範例                                    |
 
 | [`docs/api-reference.md`](./docs/api-reference.md) | Complete export catalog with signatures and usage examples |
 

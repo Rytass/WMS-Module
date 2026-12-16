@@ -1,5 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { Args, ID, Query } from '@nestjs/graphql';
+import { Inject, Injectable } from '@nestjs/common';
+import { Args, Context, ID, Query } from '@nestjs/graphql';
 import { StockService, absQuantity } from '@rytass/wms-module-core';
 import {
   AggregatedStocks,
@@ -15,21 +15,47 @@ import {
   FindStockGroupedByMaterialArgs,
 } from '../inputs/find-stock-sort.args';
 import { WmsOperation } from '../auth';
+import {
+  WMS_STOCK_QUERY_SCOPE,
+  bindStockQueryScope,
+  type WmsStockQueryName,
+  type WmsStockQueryScope,
+} from '../scope';
 
 @Injectable()
 export class StockQuery {
-  constructor(private readonly stockService: StockService) {}
+  constructor(
+    private readonly stockService: StockService,
+    @Inject(WMS_STOCK_QUERY_SCOPE)
+    private readonly stockQueryScope: WmsStockQueryScope | null,
+  ) {}
+
+  private scopeFor(
+    query: WmsStockQueryName,
+    context: unknown,
+  ): ReturnType<typeof bindStockQueryScope> {
+    return bindStockQueryScope(this.stockQueryScope, query, context);
+  }
 
   @Query(() => StockDto)
   @WmsOperation({ resource: 'stock', action: 'read' })
-  stock(@Args('id', { type: () => ID }) id: string): Promise<StockDto> {
-    return this.stockService.findById(id);
+  stock(
+    @Args('id', { type: () => ID }) id: string,
+    @Context() context: unknown,
+  ): Promise<StockDto> {
+    return this.stockService.findById(id, this.scopeFor('stock', context));
   }
 
   @Query(() => Stocks)
   @WmsOperation({ resource: 'stock', action: 'read' })
-  async stocks(@Args() args: FindStockArgs): Promise<Stocks> {
-    const [items, total] = await this.stockService.findMany(args);
+  async stocks(
+    @Args() args: FindStockArgs,
+    @Context() context: unknown,
+  ): Promise<Stocks> {
+    const [items, total] = await this.stockService.findMany(
+      args,
+      this.scopeFor('stocks', context),
+    );
     return { items, total };
   }
 
@@ -37,9 +63,12 @@ export class StockQuery {
   @WmsOperation({ resource: 'stock', action: 'read' })
   async stocksGroupedByMaterial(
     @Args() args: FindStockGroupedByMaterialArgs,
+    @Context() context: unknown,
   ): Promise<Materials> {
-    const [items, total] =
-      await this.stockService.findManyGroupedByMaterialId(args);
+    const [items, total] = await this.stockService.findManyGroupedByMaterialId(
+      args,
+      this.scopeFor('stocksGroupedByMaterial', context),
+    );
     return { items, total };
   }
 
@@ -47,18 +76,29 @@ export class StockQuery {
   @WmsOperation({ resource: 'stock', action: 'read' })
   async aggregatedStocks(
     @Args() args: FindAggregatedStockArgs,
+    @Context() context: unknown,
   ): Promise<AggregatedStocks> {
-    const [items, total] = await this.stockService.findAggregatedStocks({
-      ...args,
-      aggregatedKeys: args.ids?.length ? args.ids : [],
-    });
+    const [items, total] = await this.stockService.findAggregatedStocks(
+      {
+        ...args,
+        aggregatedKeys: args.ids?.length ? args.ids : [],
+      },
+      undefined,
+      this.scopeFor('aggregatedStocks', context),
+    );
     return { items, total };
   }
 
   @Query(() => ChangeLogs)
   @WmsOperation({ resource: 'stock', action: 'read' })
-  async changeLogs(@Args() args: FindChangeLogArgs): Promise<ChangeLogs> {
-    const [items, total] = await this.stockService.findChangeLogs(args);
+  async changeLogs(
+    @Args() args: FindChangeLogArgs,
+    @Context() context: unknown,
+  ): Promise<ChangeLogs> {
+    const [items, total] = await this.stockService.findChangeLogs(
+      args,
+      this.scopeFor('changeLogs', context),
+    );
     return {
       items: items.map((item) => ({
         ...item,

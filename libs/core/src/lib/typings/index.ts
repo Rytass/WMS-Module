@@ -48,3 +48,4 @@ export * from './transfer-order.input';
 export * from './move-loader.input';
 export * from './list-sort';
 export * from './find-stock-sort.input';
+export * from './stock-query-scope';

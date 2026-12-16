@@ -15,6 +15,7 @@ import {
   type EntityTarget,
 } from 'typeorm';
 import { FindStockInput } from '../typings/find-stock.input';
+import type { StockQueryScope } from '../typings/stock-query-scope';
 import {
   AggregatedStockSortField,
   FindAggregatedStockInput,
@@ -819,10 +820,16 @@ export class StockService<
    * with `status` undefined, and selecting it through GraphQL failed on the
    * non-null field.
    */
-  async findMany(options: FindStockInput<T>): Promise<[T[], number]> {
-    const queryBuilder = this.pipeSelectOptionsToQueryBuilder(
-      options,
-      this.selectQueryBuilder('stock'),
+  async findMany(
+    options: FindStockInput<T>,
+    scope?: StockQueryScope,
+  ): Promise<[T[], number]> {
+    const queryBuilder = await this.applyScope(
+      this.pipeSelectOptionsToQueryBuilder(
+        options,
+        this.selectQueryBuilder('stock'),
+      ),
+      scope,
     );
 
     const { entities, raw } = await queryBuilder.getRawAndEntities();
@@ -833,18 +840,38 @@ export class StockService<
 
   /**
    * One stock row by id, `status` filled in; throws `NotFoundException` when
-   * there is none.
+   * there is none — or, given a `scope`, when the row is outside it.
    */
-  async findById(id: string): Promise<T> {
-    const { entities, raw } = await this.selectQueryBuilder('stock')
-      .where('stock.id = :id', { id })
-      .getRawAndEntities();
+  async findById(id: string, scope?: StockQueryScope): Promise<T> {
+    const queryBuilder = await this.applyScope(
+      this.selectQueryBuilder('stock').where('stock.id = :id', { id }),
+      scope,
+    );
+    const { entities, raw } = await queryBuilder.getRawAndEntities();
 
     const [stock] = this.withStatus(entities, raw, 'stock');
 
     if (!stock) throw new NotFoundException(`Stock ${id} not found`);
 
     return stock;
+  }
+
+  /**
+   * Apply a read scope (see {@link StockQueryScope}) to a builder whose stock
+   * alias is `stock`. A no-op without one, so an unscoped read builds the
+   * exact query it always did.
+   */
+  private async applyScope<U extends ObjectLiteral>(
+    queryBuilder: SelectQueryBuilder<U>,
+    scope: StockQueryScope | undefined,
+  ): Promise<SelectQueryBuilder<U>> {
+    if (scope)
+      await scope(
+        queryBuilder as unknown as SelectQueryBuilder<ObjectLiteral>,
+        'stock',
+      );
+
+    return queryBuilder;
   }
 
   private withStatus(
@@ -880,12 +907,18 @@ export class StockService<
    */
   async findManyGroupedByMaterialId(
     options: FindStockGroupedByMaterialInput<T>,
+    scope?: StockQueryScope,
   ): Promise<[K[], number]> {
     const { sort, offset, limit, ...filters } = options;
-    const aggregateSubquery = this.pipeSelectOptionsToQueryBuilder(
-      filters as FindStockInput<T>,
-      this.selectQueryBuilder('stock'),
-      true,
+    // The page and the past-the-end count both embed this one subquery, so
+    // scoping it scopes both.
+    const aggregateSubquery = await this.applyScope(
+      this.pipeSelectOptionsToQueryBuilder(
+        filters as FindStockInput<T>,
+        this.selectQueryBuilder('stock'),
+        true,
+      ),
+      scope,
     );
 
     /*
@@ -1140,21 +1173,27 @@ export class StockService<
   async findAggregatedStocks(
     options: FindAggregatedStockInput<T>,
     manager: EntityManager = this.dataSource.manager,
+    scope?: StockQueryScope,
   ): Promise<[AggregatedStock[], number]> {
     // Create the aggregated subquery without pagination
-    const aggregateSubquery = this.pipeSelectOptionsToQueryBuilder(
-      { ...options, offset: undefined, limit: undefined },
-      this.selectQueryBuilder(
-        'stock',
-        manager.getRepository<T>(this.stockEntity).createQueryBuilder('stock'),
+    const aggregateSubquery = await this.applyScope(
+      this.pipeSelectOptionsToQueryBuilder(
+        { ...options, offset: undefined, limit: undefined },
+        this.selectQueryBuilder(
+          'stock',
+          manager
+            .getRepository<T>(this.stockEntity)
+            .createQueryBuilder('stock'),
+        ),
+        // Always aggregated. The outer projection below is hard-wired to the
+        // aggregated shape (it selects agg."saleSerialId" and friends), so letting
+        // the caller switch the inner subquery off asked the outer query for a
+        // column the inner one never produced — a hard `column agg."saleSerialId"
+        // does not exist`. There was never a working `false` here: this method
+        // returns AggregatedStock[], so aggregating is its only meaning.
+        true,
       ),
-      // Always aggregated. The outer projection below is hard-wired to the
-      // aggregated shape (it selects agg."saleSerialId" and friends), so letting
-      // the caller switch the inner subquery off asked the outer query for a
-      // column the inner one never produced — a hard `column agg."saleSerialId"
-      // does not exist`. There was never a working `false` here: this method
-      // returns AggregatedStock[], so aggregating is its only meaning.
-      true,
+      scope,
     );
 
     // Wrap the aggregated subquery and apply pagination on top
@@ -1222,19 +1261,24 @@ export class StockService<
     }
 
     // Get total count from the aggregated subquery
-    const countBuilder = this.pipeSelectOptionsToQueryBuilder(
-      { ...options, offset: undefined, limit: undefined },
-      this.selectQueryBuilder(
-        'stock',
-        manager.getRepository<T>(this.stockEntity).createQueryBuilder('stock'),
+    const countBuilder = await this.applyScope(
+      this.pipeSelectOptionsToQueryBuilder(
+        { ...options, offset: undefined, limit: undefined },
+        this.selectQueryBuilder(
+          'stock',
+          manager
+            .getRepository<T>(this.stockEntity)
+            .createQueryBuilder('stock'),
+        ),
+        // Always aggregated. The outer projection below is hard-wired to the
+        // aggregated shape (it selects agg."saleSerialId" and friends), so letting
+        // the caller switch the inner subquery off asked the outer query for a
+        // column the inner one never produced — a hard `column agg."saleSerialId"
+        // does not exist`. There was never a working `false` here: this method
+        // returns AggregatedStock[], so aggregating is its only meaning.
+        true,
       ),
-      // Always aggregated. The outer projection below is hard-wired to the
-      // aggregated shape (it selects agg."saleSerialId" and friends), so letting
-      // the caller switch the inner subquery off asked the outer query for a
-      // column the inner one never produced — a hard `column agg."saleSerialId"
-      // does not exist`. There was never a working `false` here: this method
-      // returns AggregatedStock[], so aggregating is its only meaning.
-      true,
+      scope,
     );
 
     const countResult = await manager
@@ -1367,13 +1411,17 @@ export class StockService<
 
   async findChangeLogs(
     options: FindChangeLogInput<T>,
+    scope?: StockQueryScope,
   ): Promise<[ChangeLog[], number]> {
     const { sort, ...filters } = options;
 
-    const baseQueryBuilder = this.pipeSelectOptionsToQueryBuilder(
-      { ...filters, offset: undefined, limit: undefined },
-      this.selectQueryBuilder('stock'),
-      false,
+    const baseQueryBuilder = await this.applyScope(
+      this.pipeSelectOptionsToQueryBuilder(
+        { ...filters, offset: undefined, limit: undefined },
+        this.selectQueryBuilder('stock'),
+        false,
+      ),
+      scope,
     );
 
     const { queryBuilder: changesQueryBuilder, changeTypeSql } =
