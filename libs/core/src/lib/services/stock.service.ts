@@ -9,6 +9,7 @@ import {
   type EntityTarget,
 } from 'typeorm';
 import { FindStockInput } from '../typings/find-stock.input';
+import type { StockQueryScope } from '../typings/stock-query-scope';
 import {
   MaterialEntity,
   MaterialEntityClass,
@@ -368,10 +369,34 @@ export class StockService<
     return queryBuilder;
   }
 
-  findMany(options: FindStockInput<T>): Promise<[T[], number]> {
-    const queryBuilder = this.pipeSelectOptionsToQueryBuilder(
-      options,
-      this.selectQueryBuilder('stock'),
+  /**
+   * Apply a read scope (see {@link StockQueryScope}) to a builder whose stock
+   * alias is `stock`. A no-op without one, so an unscoped read builds the
+   * exact query it always did.
+   */
+  private async applyScope<U extends ObjectLiteral>(
+    queryBuilder: SelectQueryBuilder<U>,
+    scope: StockQueryScope | undefined,
+  ): Promise<SelectQueryBuilder<U>> {
+    if (scope)
+      await scope(
+        queryBuilder as unknown as SelectQueryBuilder<ObjectLiteral>,
+        'stock',
+      );
+
+    return queryBuilder;
+  }
+
+  async findMany(
+    options: FindStockInput<T>,
+    scope?: StockQueryScope,
+  ): Promise<[T[], number]> {
+    const queryBuilder = await this.applyScope(
+      this.pipeSelectOptionsToQueryBuilder(
+        options,
+        this.selectQueryBuilder('stock'),
+      ),
+      scope,
     );
 
     return queryBuilder.getManyAndCount();
@@ -379,12 +404,16 @@ export class StockService<
 
   async findManyGroupedByMaterialId(
     options: FindStockInput<T>,
+    scope?: StockQueryScope,
   ): Promise<[K[], number]> {
     // Build aggregated subquery to get distinct materialIds where SUM(quantity) != 0
-    const aggregateSubquery = this.pipeSelectOptionsToQueryBuilder(
-      { ...options, offset: undefined, limit: undefined },
-      this.selectQueryBuilder('stock'),
-      true,
+    const aggregateSubquery = await this.applyScope(
+      this.pipeSelectOptionsToQueryBuilder(
+        { ...options, offset: undefined, limit: undefined },
+        this.selectQueryBuilder('stock'),
+        true,
+      ),
+      scope,
     );
 
     const rawMaterialIds = await this.dataSource
@@ -459,12 +488,16 @@ export class StockService<
 
   async findAggregatedStocks(
     options: FindStockInput<T>,
+    scope?: StockQueryScope,
   ): Promise<[AggregatedStock[], number]> {
     // Create the aggregated subquery without pagination
-    const aggregateSubquery = this.pipeSelectOptionsToQueryBuilder(
-      { ...options, offset: undefined, limit: undefined },
-      this.selectQueryBuilder('stock'),
-      options.aggregated ? true : false,
+    const aggregateSubquery = await this.applyScope(
+      this.pipeSelectOptionsToQueryBuilder(
+        { ...options, offset: undefined, limit: undefined },
+        this.selectQueryBuilder('stock'),
+        options.aggregated ? true : false,
+      ),
+      scope,
     );
 
     // Wrap the aggregated subquery and apply pagination on top
@@ -498,10 +531,13 @@ export class StockService<
     }
 
     // Get total count from the aggregated subquery
-    const countBuilder = this.pipeSelectOptionsToQueryBuilder(
-      { ...options, offset: undefined, limit: undefined },
-      this.selectQueryBuilder('stock'),
-      options.aggregated ? true : false,
+    const countBuilder = await this.applyScope(
+      this.pipeSelectOptionsToQueryBuilder(
+        { ...options, offset: undefined, limit: undefined },
+        this.selectQueryBuilder('stock'),
+        options.aggregated ? true : false,
+      ),
+      scope,
     );
 
     const countResult = await this.dataSource
@@ -519,12 +555,18 @@ export class StockService<
 
   async findChangeLogs(
     options: FindStockInput<T>,
+    scope?: StockQueryScope,
   ): Promise<[ChangeLog[], number]> {
     // Build base query with all change entity joins
-    const changesQueryBuilder = this.pipeSelectOptionsToQueryBuilder(
-      { ...options, offset: undefined, limit: undefined },
-      this.selectQueryBuilder('stock'),
-      false,
+    const changesQueryBuilder = (
+      await this.applyScope(
+        this.pipeSelectOptionsToQueryBuilder(
+          { ...options, offset: undefined, limit: undefined },
+          this.selectQueryBuilder('stock'),
+          false,
+        ),
+        scope,
+      )
     )
       .leftJoin(
         'receive_inventory_order_changes',

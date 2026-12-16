@@ -201,7 +201,7 @@ WmsModuleCoreModule.forRootAsync({
 | `BatchService<T>` | `getBatch`, `splitBatch`, `findMany` | 批號管理 | `lib/services/batch.service.ts` |
 | `LoaderService<T, K>` | `createLoader`, `createBatchLoaders`, `updateLoader`, `createLoaderType`, `updateLoaderType`, `getSeq`, `findManyLoaders`, `findManyLoaderTypes` | 載具與類型 CRUD | `lib/services/loader.service.ts` |
 | `LocationService<T>` | `createLocation`, `updateLocation`, `findMany` | 庫位 CRUD | `lib/services/location.service.ts` |
-| `StockService<T>` | `findMany`, `findManyGroupedByMaterialId`, `findAggregatedStock`, `validateStockAvailability`, `findAggregatedStocks`, `findChangeLogs`, `resolveLoaderId`, `resolveLocationId` | 庫存查詢與聚合 | `lib/services/stock.service.ts` |
+| `StockService<T>` | `findMany`, `findManyGroupedByMaterialId`, `findAggregatedStock`, `validateStockAvailability`, `findAggregatedStocks`, `findChangeLogs`, `resolveLoaderId`, `resolveLocationId` | 庫存查詢與聚合（`findMany`／`findManyGroupedByMaterialId`／`findAggregatedStocks`／`findChangeLogs` 可帶選用的 `StockQueryScope` 收窄查詢範圍；寫入流程用的方法不帶） | `lib/services/stock.service.ts` |
 | `ReceiveInventoryOrderService<T>` | `createReceiveInventoryOrder`, `updateReceiveInventoryOrder`, `removeReceiveInventoryOrder`, `findMany`, `receive` | 入庫單管理 | `lib/services/receive-inventory-order.service.ts` |
 | `ShipInventoryOrderService<T>` | `createShipInventoryOrder`, `updateShipInventoryOrder`, `removeShipInventoryOrder`, `findMany`, `addShipInventoryOrderItems`, `ship`, `cancelShip` | 出庫單管理 | `lib/services/ship-inventory-order.service.ts` |
 | `TransferOrderService<T>` | `createTransferOrder`, `updateTransferOrder`, `findMany`, `transfer`, `cancelTransfer`, `removeTransferOrder` | 調撥單管理 | `lib/services/transfer-order.service.ts` |

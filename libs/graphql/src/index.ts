@@ -26,6 +26,12 @@ export {
 } from './lib/registry';
 export type { WmsModuleGraphqlModuleAsyncOptions } from './lib/graphql.module';
 export {
+  WMS_STOCK_QUERY_SCOPE,
+  type WmsStockQueryName,
+  type WmsStockQueryScope,
+  type WmsStockQueryScopeContext,
+} from './lib/scope';
+export {
   WmsMutationEvent,
   WmsMutationInterceptor,
   WMS_MUTATION_EVENT_METADATA,
