@@ -13,6 +13,7 @@ import { ApolloDriver } from '@nestjs/apollo';
 import { ApolloServerPluginLandingPageLocalDefault } from '@apollo/server/plugin/landingPage/default';
 import { resolve } from 'path';
 import { FilesModule } from './files/files.module';
+import { demoStockQueryScope } from './demo-stock-query-scope';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { FilesModule } from './files/files.module';
       defaultLoaderSerialId: 'DEFAULT',
       defaultLoaderTypeKey: 'DEFAULT',
       defaultLocationKey: 'DEFAULT',
+      stockQueryScope: demoStockQueryScope,
     }),
     GraphQLModule.forRootAsync({
       driver: ApolloDriver,
@@ -55,7 +57,8 @@ import { FilesModule } from './files/files.module';
         plugins: [ApolloServerPluginLandingPageLocalDefault()],
         autoTransformHttpErrors: true,
         autoSchemaFile: resolve(process.cwd(), 'schema.gql'),
-        context: () => ({
+        context: ({ req }: { req: unknown }) => ({
+          req,
           ...createWmsLoaders(loaderService),
         }),
       }),
