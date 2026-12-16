@@ -9,7 +9,7 @@ import type { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
  * `${stockAlias}."locationId" IN (...)`. Add conditions with `andWhere` only —
  * the builder already carries the read's own filters, grouping and joins.
  *
- * Passed to the read methods of `StockService` (`findMany`,
+ * Passed to the read methods of `StockService` (`findById`, `findMany`,
  * `findManyGroupedByMaterialId`, `findAggregatedStocks`, `findChangeLogs`) and
  * applied to every builder each of them runs, the count included. It is never
  * applied by the methods the write path uses (`findAggregatedStock`,

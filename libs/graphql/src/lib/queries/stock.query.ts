@@ -1,10 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { Args, Context, ID, Query } from '@nestjs/graphql';
-import {
-  StockService,
-  absQuantity,
-  type StockQueryScope,
-} from '@rytass/wms-module-core';
+import { StockService, absQuantity } from '@rytass/wms-module-core';
 import {
   AggregatedStocks,
   ChangeLogs,
@@ -21,6 +17,7 @@ import {
 import { WmsOperation } from '../auth';
 import {
   WMS_STOCK_QUERY_SCOPE,
+  bindStockQueryScope,
   type WmsStockQueryName,
   type WmsStockQueryScope,
 } from '../scope';
@@ -33,21 +30,11 @@ export class StockQuery {
     private readonly stockQueryScope: WmsStockQueryScope | null,
   ) {}
 
-  /**
-   * The host's scope bound to this query and request, in the shape
-   * `StockService` takes; `undefined` without one, so the service builds the
-   * query it always has.
-   */
   private scopeFor(
     query: WmsStockQueryName,
     context: unknown,
-  ): StockQueryScope | undefined {
-    const scope = this.stockQueryScope;
-
-    if (!scope) return undefined;
-
-    return (queryBuilder, stockAlias) =>
-      scope(queryBuilder, { stockAlias, query, context });
+  ): ReturnType<typeof bindStockQueryScope> {
+    return bindStockQueryScope(this.stockQueryScope, query, context);
   }
 
   @Query(() => StockDto)

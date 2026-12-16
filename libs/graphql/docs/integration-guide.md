@@ -63,12 +63,12 @@ The reference consumer ([`wms-standalone`](#13-reference-implementation-wms-stan
 
 ## 2. Prerequisites
 
-| Dependency      | Version                              | Notes                                        |
-|-----------------|--------------------------------------|----------------------------------------------|
-| Node.js         | 20 LTS or later                      | The libs build for ES2022.                   |
-| Package manager | pnpm 9+ (recommended), Yarn 4, npm 10+| pnpm's strict hoisting is honored.           |
-| PostgreSQL      | 14 or later                          | Entities use `timestamptz`. See section 9.   |
-| Browser runtime | Modern browsers with ES2022 support  | The React package ships ESM only.            |
+| Dependency      | Version                                | Notes                                      |
+| --------------- | -------------------------------------- | ------------------------------------------ |
+| Node.js         | 20 LTS or later                        | The libs build for ES2022.                 |
+| Package manager | pnpm 9+ (recommended), Yarn 4, npm 10+ | pnpm's strict hoisting is honored.         |
+| PostgreSQL      | 14 or later                            | Entities use `timestamptz`. See section 9. |
+| Browser runtime | Modern browsers with ES2022 support    | The React package ships ESM only.          |
 
 The frontend package (`wms-module-react`) is **ESM-only** (`"type": "module"`). Bundlers that target Next.js / Vite / webpack 5 handle this transparently; classic CJS-only Node tools do not.
 
@@ -134,7 +134,9 @@ async function bootstrap(): Promise<void> {
   app.setGlobalPrefix(globalPrefix);
   const port = process.env['PORT'] || 7103;
   await app.listen(port);
-  Logger.log(`Application is running on: http://localhost:${port}/${globalPrefix}`);
+  Logger.log(
+    `Application is running on: http://localhost:${port}/${globalPrefix}`,
+  );
 }
 
 bootstrap();
@@ -155,9 +157,7 @@ import {
   createWmsLoaders,
 } from '@rytass/wms-module-graphql';
 import { ApolloDriver } from '@nestjs/apollo';
-import {
-  ApolloServerPluginLandingPageLocalDefault,
-} from '@apollo/server/plugin/landingPage/default';
+import { ApolloServerPluginLandingPageLocalDefault } from '@apollo/server/plugin/landingPage/default';
 import { resolve } from 'path';
 
 @Module({
@@ -205,7 +205,7 @@ import { resolve } from 'path';
         autoTransformHttpErrors: true,
         autoSchemaFile: resolve(process.cwd(), 'schema.gql'),
         context: ({ req }) => ({
-          ...createWmsLoaders(loaderService),  // per-request DataLoaders
+          ...createWmsLoaders(loaderService), // per-request DataLoaders
           // your own context fields — fully preserved
           user: req.user,
         }),
@@ -257,7 +257,7 @@ export class PostsModule {}
 @Module({
   imports: [
     /* ... TypeOrm, Config, WmsModuleGraphqlModule, GraphQLModule ... */
-    PostsModule,   // your sibling module
+    PostsModule, // your sibling module
   ],
 })
 export class AppModule {}
@@ -356,24 +356,24 @@ combination CI and the integration suite actually run against; anything else is
 accepted because nothing in the lib's use of that package is known to break, not
 because it was exercised.
 
-| Package                     | Accepted (peer range)     | Tested            | Notes                                                                       |
-|-----------------------------|---------------------------|-------------------|-----------------------------------------------------------------------------|
-| `@nestjs/common` / `core`   | 10.x – 11.x               | 11.1.x            | **12.x is not accepted**: the NestJS 12 line is ESM-only, and this package ships CommonJS only and has not been tested against it (see §4.7) |
-| `@nestjs/graphql`           | 13.x                      | 13.4.5            | 14.x requires NestJS 12 (ESM-only)                                          |
-| `@nestjs/apollo`            | 13.x                      | 13.4.5            | The lib itself imports neither `@nestjs/apollo` nor `@apollo/server`; the peer records that a driver is required |
-| `@apollo/server`            | not a peer                | 5.5.1             | Chosen by your driver, not by this package                                   |
-| `@as-integrations/express5` | 1.x                       | 1.1.2             | Required runtime peer of the Express driver                                  |
-| `graphql`                   | 16.x                      | 16.12.0           | 17.x is blocked upstream — `@apollo/server@5` still peers `^16.11.0`         |
-| `rxjs`                      | 7.x                       | 7.8.x             | One import (the mutation interceptor)                                        |
-| `@nestjs/event-emitter`     | 2.x – 3.x (optional)      | 3.1.0             | The next release is 12.x, which is ESM-only                                  |
-| `@rytass/wms-base-nestjs-module` | 0.4.x – 0.5.x        | 0.5.0             | **0.5.0 changes `stocks.createdAt` to `timestamptz`: run the upgrade in core's integration guide §4.14 before you deploy it.** Imported directly by this package (the warehouse-map mutation and the location resolver) and shared with `@rytass/wms-module-core`. Declared as a peer since 0.10.0 so both see the same copy |
-| TypeORM                     | 0.3.x – 1.x               | 1.1.1             | The suite is run against both 0.3.31 and 1.1.1. 0.2.x is not supported. TypeORM 1.x additionally needs `@nestjs/typeorm` >= 11.0.1 |
-| PostgreSQL                  | —                         | 14+               | Native dialect                                                              |
-| Node.js                     | —                         | 20 LTS / 22       | 18 deprecated, 24 untested                                                  |
-| Next.js                     | 15.x – 16.x               | 15.5.x Pages      | Only `next/router` and `next/navigation` are used; App Router unsupported (see §13.11) |
-| React / React DOM           | 18.x – 19.x               | 19.2.x            | No React-19-only API is used, and `@mezzanine-ui/react` peers `>=18`        |
-| `@mezzanine-ui/react`       | 1.x                       | 1.4.1             | `@mezzanine-ui/system` is required — 45 of the lib's SCSS files `@use` it   |
-| `nuqs`                      | 2.x                       | 2.8.x             | Pages adapter; App Router adapter untested (see §13.11)                     |
+| Package                          | Accepted (peer range) | Tested       | Notes                                                                                                                                                                                                                                                                                                                        |
+| -------------------------------- | --------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nestjs/common` / `core`        | 10.x – 11.x           | 11.1.x       | **12.x is not accepted**: the NestJS 12 line is ESM-only, and this package ships CommonJS only and has not been tested against it (see §4.7)                                                                                                                                                                                 |
+| `@nestjs/graphql`                | 13.x                  | 13.4.5       | 14.x requires NestJS 12 (ESM-only)                                                                                                                                                                                                                                                                                           |
+| `@nestjs/apollo`                 | 13.x                  | 13.4.5       | The lib itself imports neither `@nestjs/apollo` nor `@apollo/server`; the peer records that a driver is required                                                                                                                                                                                                             |
+| `@apollo/server`                 | not a peer            | 5.5.1        | Chosen by your driver, not by this package                                                                                                                                                                                                                                                                                   |
+| `@as-integrations/express5`      | 1.x                   | 1.1.2        | Required runtime peer of the Express driver                                                                                                                                                                                                                                                                                  |
+| `graphql`                        | 16.x                  | 16.12.0      | 17.x is blocked upstream — `@apollo/server@5` still peers `^16.11.0`                                                                                                                                                                                                                                                         |
+| `rxjs`                           | 7.x                   | 7.8.x        | One import (the mutation interceptor)                                                                                                                                                                                                                                                                                        |
+| `@nestjs/event-emitter`          | 2.x – 3.x (optional)  | 3.1.0        | The next release is 12.x, which is ESM-only                                                                                                                                                                                                                                                                                  |
+| `@rytass/wms-base-nestjs-module` | 0.4.x – 0.5.x         | 0.5.0        | **0.5.0 changes `stocks.createdAt` to `timestamptz`: run the upgrade in core's integration guide §4.14 before you deploy it.** Imported directly by this package (the warehouse-map mutation and the location resolver) and shared with `@rytass/wms-module-core`. Declared as a peer since 0.10.0 so both see the same copy |
+| TypeORM                          | 0.3.x – 1.x           | 1.1.1        | The suite is run against both 0.3.31 and 1.1.1. 0.2.x is not supported. TypeORM 1.x additionally needs `@nestjs/typeorm` >= 11.0.1                                                                                                                                                                                           |
+| PostgreSQL                       | —                     | 14+          | Native dialect                                                                                                                                                                                                                                                                                                               |
+| Node.js                          | —                     | 20 LTS / 22  | 18 deprecated, 24 untested                                                                                                                                                                                                                                                                                                   |
+| Next.js                          | 15.x – 16.x           | 15.5.x Pages | Only `next/router` and `next/navigation` are used; App Router unsupported (see §13.11)                                                                                                                                                                                                                                       |
+| React / React DOM                | 18.x – 19.x           | 19.2.x       | No React-19-only API is used, and `@mezzanine-ui/react` peers `>=18`                                                                                                                                                                                                                                                         |
+| `@mezzanine-ui/react`            | 1.x                   | 1.4.1        | `@mezzanine-ui/system` is required — 45 of the lib's SCSS files `@use` it                                                                                                                                                                                                                                                    |
+| `nuqs`                           | 2.x                   | 2.8.x        | Pages adapter; App Router adapter untested (see §13.11)                                                                                                                                                                                                                                                                      |
 
 > **Why `@apollo/server` v5 is fine.** An earlier release pinned `@nestjs/apollo` to
 > `>=13.0.0 <13.2.0`, on the grounds that 13.2+ moved to `@apollo/server@^5` and "the lib
@@ -406,9 +406,9 @@ The frontend package targets **Next.js Pages Router**, not App Router. The pre-b
 Provider chain — order matters.
 
 ```tsx
-import '@xyflow/react/dist/style.css';      // Map view needs React Flow styles
-import '../styles/mezzanine.scss';           // Mezzanine design tokens
-import '../styles/global.scss';              // Your global reset
+import '@xyflow/react/dist/style.css'; // Map view needs React Flow styles
+import '../styles/mezzanine.scss'; // Mezzanine design tokens
+import '../styles/global.scss'; // Your global reset
 import { type AppProps } from 'next/app';
 import Head from 'next/head';
 import { ApolloProvider } from '@apollo/client/react';
@@ -441,11 +441,11 @@ export default CustomApp;
 
 Required CSS imports — all three matter:
 
-| Import                            | Why                                                                                                              |
-|-----------------------------------|------------------------------------------------------------------------------------------------------------------|
-| `@xyflow/react/dist/style.css`    | Maps page and Locations map tab use React Flow. Without this, the canvas controls render unstyled.               |
-| `mezzanine.scss`                  | Sets up Mezzanine design tokens and base styles.                                                                 |
-| `global.scss`                     | Your own global reset / overrides.                                                                               |
+| Import                         | Why                                                                                                |
+| ------------------------------ | -------------------------------------------------------------------------------------------------- |
+| `@xyflow/react/dist/style.css` | Maps page and Locations map tab use React Flow. Without this, the canvas controls render unstyled. |
+| `mezzanine.scss`               | Sets up Mezzanine design tokens and base styles.                                                   |
+| `global.scss`                  | Your own global reset / overrides.                                                                 |
 
 ### 5.2 `apps/client/src/styles/mezzanine.scss`
 
@@ -598,20 +598,20 @@ export default MaterialsManagementPage;
 
 Required shells — one per route:
 
-| Route                          | Component                  | Source           |
-|--------------------------------|----------------------------|------------------|
-| `/materials-management`        | `<MaterialsManagement />`  | wms-module-react |
-| `/loaders-management`          | `<LoadersManagement />`    | wms-module-react |
-| `/loaders-management/create`   | `<CreateLoader />`         | wms-module-react |
-| `/locations-management`        | `<LocationsManagement />`  | wms-module-react |
-| `/inventory-list`              | `<InventoryList />`        | wms-module-react |
-| `/inventory-count`             | `<InventoryCount />`       | wms-module-react |
-| `/inventory-movement`          | `<InventoryMovement />`    | wms-module-react |
-| `/change-history`              | `<ChangeHistory />`        | wms-module-react |
-| `/receive-inventory-orders`    | `<ReceiveInventoryOrders />`| wms-module-react|
-| `/ship-inventory-orders`       | `<ShipInventoryOrders />`  | wms-module-react |
-| `/label-search`                | `<LabelSearch />`          | wms-module-react |
-| `/maps`                        | `<Maps />`                 | wms-module-react |
+| Route                        | Component                    | Source           |
+| ---------------------------- | ---------------------------- | ---------------- |
+| `/materials-management`      | `<MaterialsManagement />`    | wms-module-react |
+| `/loaders-management`        | `<LoadersManagement />`      | wms-module-react |
+| `/loaders-management/create` | `<CreateLoader />`           | wms-module-react |
+| `/locations-management`      | `<LocationsManagement />`    | wms-module-react |
+| `/inventory-list`            | `<InventoryList />`          | wms-module-react |
+| `/inventory-count`           | `<InventoryCount />`         | wms-module-react |
+| `/inventory-movement`        | `<InventoryMovement />`      | wms-module-react |
+| `/change-history`            | `<ChangeHistory />`          | wms-module-react |
+| `/receive-inventory-orders`  | `<ReceiveInventoryOrders />` | wms-module-react |
+| `/ship-inventory-orders`     | `<ShipInventoryOrders />`    | wms-module-react |
+| `/label-search`              | `<LabelSearch />`            | wms-module-react |
+| `/maps`                      | `<Maps />`                   | wms-module-react |
 
 ### Dynamic shells (one route param)
 
@@ -633,13 +633,13 @@ export const getServerSideProps = async () => {
 export default ReceiveInventoryOrderViewPage;
 ```
 
-| Route                                          | Component                       |
-|------------------------------------------------|---------------------------------|
-| `/receive-inventory-orders/[id]/view`          | `<ViewReceiveInventoryOrder />` |
-| `/receive-inventory-orders/[id]/edit`          | `<EditReceiveInventoryOrder />` |
-| `/ship-inventory-orders/[id]/view`             | `<ViewShipInventoryOrder />`    |
-| `/ship-inventory-orders/[id]/edit`             | `<EditShipInventoryOrder />`    |
-| `/inventory-movement/transfer-order/[id]`      | `<EditTransferOrder />`         |
+| Route                                     | Component                       |
+| ----------------------------------------- | ------------------------------- |
+| `/receive-inventory-orders/[id]/view`     | `<ViewReceiveInventoryOrder />` |
+| `/receive-inventory-orders/[id]/edit`     | `<EditReceiveInventoryOrder />` |
+| `/ship-inventory-orders/[id]/view`        | `<ViewShipInventoryOrder />`    |
+| `/ship-inventory-orders/[id]/edit`        | `<EditShipInventoryOrder />`    |
+| `/inventory-movement/transfer-order/[id]` | `<EditTransferOrder />`         |
 
 ### Home page
 
@@ -733,9 +733,12 @@ import {
 } from '@rytass/wms-module-react';
 
 function MyLocationPicker(): ReactNode {
-  const { data } = useQuery<LocationsQuery, LocationsQueryVariables>(LocationsDocument, {
-    variables: { offset: 0, limit: 100 },
-  });
+  const { data } = useQuery<LocationsQuery, LocationsQueryVariables>(
+    LocationsDocument,
+    {
+      variables: { offset: 0, limit: 100 },
+    },
+  );
   const locations = data?.locations.items ?? [];
   // ...
 }
@@ -772,7 +775,7 @@ The full list of generated `Document` constants and their types is in
 
 ## 8. Authentication, authorization & events
 
-The lib ships **no frontend auth** — the page components assume they render in an authenticated context and call queries on mount without checking session state. On the **backend**, `@rytass/wms-module-graphql` ships an *opt-in, host-neutral authorization protocol* you wire to your own permission system (member-base / Casbin / JWT / anything). See [§8.5 Backend authorization](#85-backend-authorization-resolver-level).
+The lib ships **no frontend auth** — the page components assume they render in an authenticated context and call queries on mount without checking session state. On the **backend**, `@rytass/wms-module-graphql` ships an _opt-in, host-neutral authorization protocol_ you wire to your own permission system (member-base / Casbin / JWT / anything). See [§8.5 Backend authorization](#85-backend-authorization-resolver-level).
 
 ### 8.1 Stub for demos
 
@@ -818,7 +821,9 @@ interface AuthorizedAdminPageProps {
   children: ReactNode;
 }
 
-function AuthorizedAdminPage({ children }: AuthorizedAdminPageProps): ReactNode {
+function AuthorizedAdminPage({
+  children,
+}: AuthorizedAdminPageProps): ReactNode {
   return (
     <InventoryActionsProvider>
       <DialogProvider>
@@ -866,7 +871,7 @@ Replace the `AuthGuard` stub with your own logic that:
 
 Every WMS root `@Query` / `@Mutation` is annotated with `@WmsOperation({ resource, action })` — a host-neutral permission requirement. The library enforces it through its own route-level `WmsAuthGuard`, which delegates the actual allow/deny decision to an `authChecker` **you** supply at module registration. The library never imports your auth system; you map WMS's `resource`/`action` onto whatever your system understands.
 
-> ⚠️ **The global-guard pitfall.** A deny-by-default global guard — e.g. the `CasbinGuard` that `@rytass/member-base-nestjs-module` registers as `APP_GUARD` — blankets *every* resolver in the compiled schema, including WMS's. Because WMS resolvers carry no host-specific permission metadata, such a guard rejects them all ("every WMS query/mutation is forbidden"). WMS solves this by stamping each operation with a host-skip marker (default: member-base's `IS_ROUTE_PUBLIC`) so the global guard defers, while `WmsAuthGuard` does the real enforcement. **You do not need to touch your global guard.**
+> ⚠️ **The global-guard pitfall.** A deny-by-default global guard — e.g. the `CasbinGuard` that `@rytass/member-base-nestjs-module` registers as `APP_GUARD` — blankets _every_ resolver in the compiled schema, including WMS's. Because WMS resolvers carry no host-specific permission metadata, such a guard rejects them all ("every WMS query/mutation is forbidden"). WMS solves this by stamping each operation with a host-skip marker (default: member-base's `IS_ROUTE_PUBLIC`) so the global guard defers, while `WmsAuthGuard` does the real enforcement. **You do not need to touch your global guard.**
 
 #### Wire it up (member-base / Casbin)
 
@@ -906,8 +911,8 @@ The WMS `resource`/`action` strings are **internal metadata only** — they are 
 
 Every WMS mutation can be **intervened in** and **observed** through two opt-in hook points wired on the same `WmsModuleGraphqlModule.forRootAsync({ ... })` call as everything else:
 
-- **`beforeHooks`** run *before any DB work* — `throw` to **veto** the mutation (zero side effects).
-- **`afterListeners`** run *after the outermost transaction commits* — you are never notified about a rolled-back change.
+- **`beforeHooks`** run _before any DB work_ — `throw` to **veto** the mutation (zero side effects).
+- **`afterListeners`** run _after the outermost transaction commits_ — you are never notified about a rolled-back change.
 
 ```ts
 // apps/api/src/app/app.module.ts
@@ -928,7 +933,11 @@ WmsModuleGraphqlModule.forRootAsync({
 
   beforeHooks: {
     // intent payload = the raw GraphQL args; v2 also receives actor
-    'ship-inventory-order.shipped': async ({ args, actor, executionContext }) => {
+    'ship-inventory-order.shipped': async ({
+      args,
+      actor,
+      executionContext,
+    }) => {
       if (!(await canShip(args, actor, executionContext))) {
         throw new ForbiddenException('shipment blocked');
       }
@@ -985,8 +994,8 @@ import { wmsEventEmitterBridgeProvider } from '@rytass/wms-module-graphql/adapte
     EventEmitterModule.forRoot(),
     WmsModuleGraphqlModule.forRootAsync({
       ...coreOptions,
-      actorExtractor: memberBaseActorExtractor,   // v2 — optional
-      enrichStockEvents: true,                    // v2 — optional
+      actorExtractor: memberBaseActorExtractor, // v2 — optional
+      enrichStockEvents: true, // v2 — optional
       eventEmitterBridge: wmsEventEmitterBridgeProvider,
     }),
   ],
@@ -997,7 +1006,9 @@ export class AppModule {}
 @Injectable()
 class StockSync {
   @OnEvent('wms.stock.allocated')
-  handle(payload: WmsStockEventPayload) { /* ... */ }
+  handle(payload: WmsStockEventPayload) {
+    /* ... */
+  }
 }
 ```
 
@@ -1017,42 +1028,62 @@ import { WmsModuleGraphqlModule } from '@rytass/wms-module-graphql';
 WmsModuleGraphqlModule.forRootAsync({
   // ...the same core options as §4.2...
 
-  stockQueryScope: (qb, { stockAlias, query, context }) => {
+  stockQueryScope: async (qb, { stockAlias, context }) => {
     const { req } = context as { req: { companyId: string } };
+    // Your own mapping of company -> WMS location ids. WMS has no notion of a
+    // company; locations carry no `companyId` unless your location override
+    // adds one.
+    const locationIds = await locationIdsOfCompany(req.companyId);
 
-    qb.andWhere(
-      `${stockAlias}."locationId" IN (SELECT id FROM locations WHERE "companyId" = :scopeCompanyId)`,
-      { scopeCompanyId: req.companyId },
-    );
+    qb.andWhere(`${stockAlias}."locationId" IN (:...scopeLocationIds)`, {
+      // An empty list would render `IN ()`; a nil uuid matches nothing.
+      scopeLocationIds: locationIds.length
+        ? locationIds
+        : ['00000000-0000-0000-0000-000000000000'],
+    });
   },
 });
 ```
 
+If you would rather filter in SQL, write the subquery against **your** table and take every table name from TypeORM metadata, never a literal: with `withWmsTablePrefix` the WMS tables are renamed (`wms_locations`), so a literal `locations` silently reads a different table — possibly your own of the same name.
+
+```ts
+const companyLocations = qb.connection.getMetadata(
+  CompanyLocationEntity,
+).tableName;
+
+qb.andWhere(
+  `${stockAlias}."locationId" IN (SELECT "locationId" FROM "${companyLocations}" WHERE "companyId" = :scopeCompanyId)`,
+  { scopeCompanyId: req.companyId },
+);
+```
+
 The hook receives the TypeORM `SelectQueryBuilder` the query is about to run and:
 
-| Field        | Meaning                                                                                                                  |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `stockAlias` | Alias of the stock table in the builder (`stock`). Quote camelCase columns: `` `${stockAlias}."locationId"` ``.          |
-| `query`      | Which query is being answered: `'stock' \| 'stocks' \| 'stocksGroupedByMaterial' \| 'aggregatedStocks' \| 'changeLogs'`. |
-| `context`    | The request's GraphQL context — whatever your `GraphQLModule` `context` builds (`req`, DataLoaders, …).                  |
+| Field        | Meaning                                                                                                                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `stockAlias` | Alias of the stock table in the builder (`stock`). Quote camelCase columns: `` `${stockAlias}."locationId"` ``.                                                                           |
+| `query`      | Which query or field is being answered: `'stock' \| 'stocks' \| 'stocksGroupedByMaterial' \| 'aggregatedStocks' \| 'changeLogs' \| 'Material.aggregatedStock' \| 'Loader.totalQuantity'`. |
+| `context`    | The request's GraphQL context — whatever your `GraphQLModule` `context` builds (`req`, DataLoaders, …).                                                                                   |
 
 It may be `async`. Add conditions with `andWhere` only: the builder already carries the query's own filters, joins and (for the aggregated queries) `GROUP BY`; use parameter names of your own (`:scopeCompanyId`) so they do not collide with the query's.
 
 **Where it applies — and where it does not**
 
-- Applied to the five `stock:read` queries: `stock(id)`, `stocks`, `stocksGroupedByMaterial`, `aggregatedStocks`, `changeLogs`. Every builder each of them runs is scoped, so `total` and paging agree with `items`. A `stock(id)` outside the scope fails exactly like an id that does not exist (`NotFoundException`).
+- Applied to the five `stock:read` queries — `stock(id)`, `stocks`, `stocksGroupedByMaterial`, `aggregatedStocks`, `changeLogs` — and to the two fields that report a stock quantity of their own, `Material.aggregatedStock` and `Loader.totalQuantity`, wherever they are selected (under `materials`, `loaders`, an order's items, …). Every builder each of them runs is scoped, so `total` and paging agree with `items`. A `stock(id)` outside the scope fails exactly like an id that does not exist (`NotFoundException`).
 - **Not** applied to the write path. The availability checks behind receiving, transferring, shipping (`StockService.validateStockAvailability`, `findAggregatedStock`, the `findAggregatedStocks` calls inside the order services, `lockStockSlots`) always see every row: an availability check that saw only part of the stock would refuse moves it should allow.
-- **Not** applied to `StockService` methods your own code calls, to mutations, or to other queries and resolver fields (`Material.aggregatedStock`, `Loader.totalQuantity`, the location / batch / loader queries). Their read methods take the same scope as an optional last argument (`findById(id, scope)`, `findMany(options, scope)`, `findManyGroupedByMaterialId(options, scope)`, `findAggregatedStocks(options, manager, scope)`, `findChangeLogs(options, scope)`; type `StockQueryScope` from `@rytass/wms-module-core`) if you want to apply it in your own resolvers.
+- **Not** applied to `availableLoaders`. It returns loaders, not quantities, and decides which loaders are empty; scoped, it would offer a loader whose stock is merely out of view. Filter its result by location in your own resolver if you need to.
+- **Not** applied to `StockService` methods your own code calls, or to mutations. The read methods take the same scope as an optional last argument (`findById(id, scope)`, `findMany(options, scope)`, `findManyGroupedByMaterialId(options, scope)`, `findAggregatedStocks(options, manager, scope)`, `findChangeLogs(options, scope)`; type `StockQueryScope` from `@rytass/wms-module-core`) if you want to apply it in your own resolvers.
 - Without `stockQueryScope` the queries build exactly the SQL they always did.
 
 ---
 
 ## 9. Database support matrix
 
-| Database   | Status        | Notes                              |
-|------------|---------------|------------------------------------|
-| PostgreSQL | Recommended   | Native dialect of the entities     |
-| SQLite     | Limited       | See known issues below             |
+| Database   | Status      | Notes                          |
+| ---------- | ----------- | ------------------------------ |
+| PostgreSQL | Recommended | Native dialect of the entities |
+| SQLite     | Limited     | See known issues below         |
 
 ### PostgreSQL (recommended)
 
@@ -1076,7 +1107,10 @@ If you must run against SQLite (e.g. for local prototyping without a PG server):
 
    ```ts
    import { AbstractSqliteDriver } from 'typeorm/driver/sqlite-abstract/AbstractSqliteDriver';
-   AbstractSqliteDriver.prototype.supportedDataTypes.push('timestamptz', 'bool');
+   AbstractSqliteDriver.prototype.supportedDataTypes.push(
+     'timestamptz',
+     'bool',
+   );
    ```
 
    At the disk layer SQLite is liberal — it accepts any column type string and gives it NUMERIC affinity — so once the validator is past, schema creation works.
@@ -1106,7 +1140,8 @@ async function gql(query, variables = {}) {
     body: JSON.stringify({ query, variables }),
   });
   const json = await res.json();
-  if (json.errors) throw new Error(json.errors.map((e) => e.message).join('; '));
+  if (json.errors)
+    throw new Error(json.errors.map((e) => e.message).join('; '));
   return json.data;
 }
 
@@ -1162,7 +1197,7 @@ This is what the original WMS monorepo uses for its client deployment.
 
 Cosmetic warnings (do not affect functionality):
 
-- React Flow logs *"It looks like you've created a new nodeTypes object"* — internal lib optimization issue, no functional impact.
+- React Flow logs _"It looks like you've created a new nodeTypes object"_ — internal lib optimization issue, no functional impact.
 - Loader-create form numeric inputs warn about `undefined` values — minor UX cleanup.
 - `MznModal` aria-hidden interaction has a known accessibility nit (Mezzanine UI issue).
 
@@ -1219,12 +1254,12 @@ import {
     }),
     GraphQLModule.forRootAsync({
       driver: ApolloDriver,
-      inject: [LoaderService, /* your existing deps */],
+      inject: [LoaderService /* your existing deps */],
       useFactory: (loaderService: LoaderService /* , ... */) => ({
         autoSchemaFile: 'schema.gql',
         context: ({ req }) => ({
-          ...createWmsLoaders(loaderService),   // WMS DataLoader trio
-          user: req.user,                       // your existing context fields
+          ...createWmsLoaders(loaderService), // WMS DataLoader trio
+          user: req.user, // your existing context fields
           // ... any other context shape you already had ...
         }),
       }),
@@ -1264,7 +1299,7 @@ WMS tables:
 ```ts
 TypeOrmModule.forRoot({
   // ...
-  schema: 'wms',       // All WMS entities create tables in the 'wms' schema
+  schema: 'wms', // All WMS entities create tables in the 'wms' schema
   autoLoadEntities: true,
 });
 ```
@@ -1382,18 +1417,18 @@ GraphQLModule.forRootAsync({
   useFactory: (loaderService: LoaderService) => ({
     autoSchemaFile: 'schema.gql',
     context: ({ req }) => ({
-      ...createWmsLoaders(loaderService),  // WMS DataLoader trio
-      user: req.user,                      // directly accessible as ctx.user
+      ...createWmsLoaders(loaderService), // WMS DataLoader trio
+      user: req.user, // directly accessible as ctx.user
       // ...any other fields you want on context
     }),
   }),
-})
+});
 ```
 
-| Approach                                                | Works? |
-|---------------------------------------------------------|--------|
-| Return `context: () => ({ user, ...createWmsLoaders(svc) })` | ✅ user fully controls context |
-| Populate `req.user` via NestJS guard / Passport             | ✅ access via `context.req.user`  |
+| Approach                                                     | Works?                           |
+| ------------------------------------------------------------ | -------------------------------- |
+| Return `context: () => ({ user, ...createWmsLoaders(svc) })` | ✅ user fully controls context   |
+| Populate `req.user` via NestJS guard / Passport              | ✅ access via `context.req.user` |
 
 > **0.1.x behavior gone**: earlier releases of this lib silently replaced any `context` factory
 > you supplied because `WmsModuleGraphqlModule` registered Apollo Server itself. Since 0.3.0,
@@ -1572,7 +1607,11 @@ function WmsLayout({ children }: { children: ReactNode }): ReactNode {
       // Group node — render a section header + child links
       return [
         { label: r.title, href: undefined, isGroup: true as const },
-        ...r.children.map((c) => ({ label: c.title, href: c.href, isGroup: false as const })),
+        ...r.children.map((c) => ({
+          label: c.title,
+          href: c.href,
+          isGroup: false as const,
+        })),
       ];
     }
     // Leaf route
@@ -1607,6 +1646,7 @@ the navigation chrome with your own.
 Traditional Chinese (zh-TW).
 
 Affected areas:
+
 - `useRoutes()` — route titles (`庫存查詢`, `載具管理`, etc.)
 - Internal button labels, form field labels, table column headers (all inside component source)
 - Status display utilities (`changeTypeName`, `shipInventoryOrderStatusName`, etc.) — these
@@ -1621,7 +1661,7 @@ import { useRoutes, NextPath } from '@rytass/wms-module-react';
 
 const TITLE_MAP: Partial<Record<NextPath, string>> = {
   [NextPath.MATERIALSMANAGEMENT]: 'Materials',
-  [NextPath.LOADERSMANAGEMENT]:   'Loaders',
+  [NextPath.LOADERSMANAGEMENT]: 'Loaders',
   // ...
 };
 
@@ -1656,6 +1696,7 @@ set `width: 100%` and `height: 100%` of the viewport.
 
 **Embedding in a tab, panel, or drawer is not officially supported.** Known issues
 when embedded in a constrained container:
+
 - Mezzanine Table column-width calculations use the viewport width
 - Modal/dialog portals render at document body, not relative to the container
 - React Flow (used by Maps and LocationsManagement map tab) requires a fixed-height container
@@ -1688,6 +1729,7 @@ The incompatibility has three root causes that compound each other:
    still works in Client Components but eliminates the benefits of Server Components.
 
 **Features that become unavailable for WMS routes if you attempt App Router:**
+
 - `getStaticProps` / ISR revalidate (`revalidate` option) — not available for pages rendered
   by `ssr: false` dynamic import
 - Streaming SSR for WMS routes
@@ -1705,9 +1747,12 @@ approach would be:
 
 import dynamic from 'next/dynamic';
 
-const WmsPageLoader = dynamic(() => import('../../../components/WmsPageLoader'), {
-  ssr: false,
-});
+const WmsPageLoader = dynamic(
+  () => import('../../../components/WmsPageLoader'),
+  {
+    ssr: false,
+  },
+);
 
 export default function WmsPage() {
   return <WmsPageLoader />;
@@ -1739,9 +1784,7 @@ export default function WmsPageLoader() {
         <NuqsAdapter>
           <InventoryActionsProvider>
             <DialogProvider>
-              <ModalProvider>
-                {/* WMS page component here */}
-              </ModalProvider>
+              <ModalProvider>{/* WMS page component here */}</ModalProvider>
             </DialogProvider>
           </InventoryActionsProvider>
         </NuqsAdapter>
@@ -1885,7 +1928,6 @@ The viable options are:
    for a future major version that introduces namespace support.
 
 Unlike the §13.1 `GraphQLModule` co-existence story (fixed in 0.3.0), the type-name collision is a **shared-schema** problem: every `@Resolver()` provider in the DI container, WMS or host-app, contributes to the same `GraphQLSchema` instance. Renaming the host app's types away from WMS-occupied names is the only fix without splitting processes.
-
 
 ## 14. Reference implementation (`wms-standalone`)
 

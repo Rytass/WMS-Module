@@ -190,7 +190,8 @@ const exportDependencies = [
  *   switches that keep an operation **out of the schema entirely** rather than
  *   merely refusing it (see {@link WmsOperationRegistrationOptions}).
  * - `stockQueryScope` — narrows what the stock read queries (`stock`, `stocks`,
- *   `stocksGroupedByMaterial`, `aggregatedStocks`, `changeLogs`) return, totals
+ *   `stocksGroupedByMaterial`, `aggregatedStocks`, `changeLogs`) and the
+ *   `Material.aggregatedStock` / `Loader.totalQuantity` fields return, totals
  *   included; never the write path (see {@link WmsStockQueryScope}).
  *
  * Everything is optional; with nothing configured the module behaves exactly as
