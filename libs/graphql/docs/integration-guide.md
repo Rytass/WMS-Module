@@ -20,6 +20,7 @@ Target audience: engineers integrating WMS into a new product who want a working
 8. [Authentication, authorization & events](#8-authentication-authorization--events)
    - [8.5 Backend authorization (resolver-level)](#85-backend-authorization-resolver-level)
    - [8.6 Mutation events & hooks](#86-mutation-events--hooks)
+   - [8.7 Scoping the stock queries (`stockQueryScope`)](#87-scoping-the-stock-queries-stockqueryscope)
 9. [Database support matrix](#9-database-support-matrix)
 10. [Seed data for demos](#10-seed-data-for-demos)
 11. [Deployment notes](#11-deployment-notes)
@@ -1003,6 +1004,46 @@ class StockSync {
 The bridge is the only thing that imports `@nestjs/event-emitter`, so it stays an entirely optional dependency — the core module never requires it. `afterListeners` and the bridge can be used together.
 
 > ⚠️ Delivery is **in-process and post-commit**, not a durable outbox: if the process crashes after commit but before dispatch, those events are lost. See [`docs/events.md` §7](./events.md#7-guarantees--limitations) for the full guarantees.
+
+---
+
+### 8.7 Scoping the stock queries (`stockQueryScope`)
+
+`authChecker` decides **whether** a caller may run a query; `stockQueryScope` decides **which rows** the stock queries return — for example only the stock at locations the current user's company owns, when several companies share one WMS.
+
+```ts
+import { WmsModuleGraphqlModule } from '@rytass/wms-module-graphql';
+
+WmsModuleGraphqlModule.forRootAsync({
+  // ...the same core options as §4.2...
+
+  stockQueryScope: (qb, { stockAlias, query, context }) => {
+    const { req } = context as { req: { companyId: string } };
+
+    qb.andWhere(
+      `${stockAlias}."locationId" IN (SELECT id FROM locations WHERE "companyId" = :scopeCompanyId)`,
+      { scopeCompanyId: req.companyId },
+    );
+  },
+});
+```
+
+The hook receives the TypeORM `SelectQueryBuilder` the query is about to run and:
+
+| Field        | Meaning                                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `stockAlias` | Alias of the stock table in the builder (`stock`). Quote camelCase columns: `` `${stockAlias}."locationId"` ``.          |
+| `query`      | Which query is being answered: `'stock' \| 'stocks' \| 'stocksGroupedByMaterial' \| 'aggregatedStocks' \| 'changeLogs'`. |
+| `context`    | The request's GraphQL context — whatever your `GraphQLModule` `context` builds (`req`, DataLoaders, …).                  |
+
+It may be `async`. Add conditions with `andWhere` only: the builder already carries the query's own filters, joins and (for the aggregated queries) `GROUP BY`; use parameter names of your own (`:scopeCompanyId`) so they do not collide with the query's.
+
+**Where it applies — and where it does not**
+
+- Applied to the five `stock:read` queries: `stock(id)`, `stocks`, `stocksGroupedByMaterial`, `aggregatedStocks`, `changeLogs`. Every builder each of them runs is scoped, so `total` and paging agree with `items`. A `stock(id)` outside the scope fails exactly like an id that does not exist (`NotFoundException`).
+- **Not** applied to the write path. The availability checks behind receiving, transferring, shipping (`StockService.validateStockAvailability`, `findAggregatedStock`, the `findAggregatedStocks` calls inside the order services, `lockStockSlots`) always see every row: an availability check that saw only part of the stock would refuse moves it should allow.
+- **Not** applied to `StockService` methods your own code calls, to mutations, or to other queries and resolver fields (`Material.aggregatedStock`, `Loader.totalQuantity`, the location / batch / loader queries). Their read methods take the same scope as an optional last argument (`findById(id, scope)`, `findMany(options, scope)`, `findManyGroupedByMaterialId(options, scope)`, `findAggregatedStocks(options, manager, scope)`, `findChangeLogs(options, scope)`; type `StockQueryScope` from `@rytass/wms-module-core`) if you want to apply it in your own resolvers.
+- Without `stockQueryScope` the queries build exactly the SQL they always did.
 
 ---
 

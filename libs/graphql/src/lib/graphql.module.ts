@@ -6,6 +6,7 @@ import {
   type WmsEventModuleOptions,
 } from '@rytass/wms-module-core';
 import { HelperModule } from './helpers';
+import { WMS_STOCK_QUERY_SCOPE, type WmsStockQueryScope } from './scope';
 import {
   WMS_AUTH_OPTIONS,
   WmsAuthGuard,
@@ -188,6 +189,9 @@ const exportDependencies = [
  * - `enabledOperations` / `disabledOperations` / `disabledFields` — deployment
  *   switches that keep an operation **out of the schema entirely** rather than
  *   merely refusing it (see {@link WmsOperationRegistrationOptions}).
+ * - `stockQueryScope` — narrows what the stock read queries (`stock`, `stocks`,
+ *   `stocksGroupedByMaterial`, `aggregatedStocks`, `changeLogs`) return, totals
+ *   included; never the write path (see {@link WmsStockQueryScope}).
  *
  * Everything is optional; with nothing configured the module behaves exactly as
  * before (no events emitted, fully permissive, every operation registered).
@@ -218,6 +222,7 @@ export type WmsModuleGraphqlModuleAsyncOptions = Omit<
     readonly afterListeners?: WmsTypedAfterListenerMap;
     readonly actorExtractor?: WmsActorExtractor;
     readonly eventEmitterBridge?: Provider;
+    readonly stockQueryScope?: WmsStockQueryScope;
   };
 
 @Module({
@@ -236,6 +241,7 @@ export class WmsModuleGraphqlModule {
       enabledOperations,
       disabledOperations,
       disabledFields,
+      stockQueryScope,
       ...coreOptions
     } = options;
 
@@ -276,6 +282,7 @@ export class WmsModuleGraphqlModule {
       WmsAuthGuard,
       { provide: WMS_AUTH_OPTIONS, useValue: authOptions },
       WmsMutationInterceptor,
+      { provide: WMS_STOCK_QUERY_SCOPE, useValue: stockQueryScope ?? null },
     ];
 
     return {

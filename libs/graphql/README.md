@@ -148,6 +148,25 @@ Two things to know before you use it:
 Because the switches mutate process-global registration state, a process may register
 `WmsModuleGraphqlModule` **once**.
 
+## Scoping the stock queries
+
+`stockQueryScope` narrows which rows the five `stock:read` queries (`stock`, `stocks`,
+`stocksGroupedByMaterial`, `aggregatedStocks`, `changeLogs`) return — totals included —
+without touching the write path's availability checks or direct `StockService` calls:
+
+```ts
+WmsModuleGraphqlModule.forRootAsync({
+  ...coreOptions,
+  stockQueryScope: (qb, { stockAlias, query, context }) => {
+    qb.andWhere(`${stockAlias}."locationId" IN (:...scopeLocationIds)`, {
+      scopeLocationIds: locationIdsOf(context),
+    });
+  },
+});
+```
+
+See [integration guide §8.7](./docs/integration-guide.md#87-scoping-the-stock-queries-stockqueryscope).
+
 ## Inventory counting
 
 Compare the ledger against what is physically on the shelf, then adjust the ledger to
