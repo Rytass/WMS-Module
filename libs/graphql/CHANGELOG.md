@@ -1,3 +1,23 @@
+## 0.18.0 (2026-12-16)
+
+### 🚀 Features
+
+- **graphql:** add stockQueryScope to narrow the stock read queries ([7d56e6af](https://github.com/Rytass/WMS-Module/commit/7d56e6af))
+
+### 🩹 Fixes
+
+- **graphql:** apply stockQueryScope to Material.aggregatedStock and Loader.totalQuantity ([c843f652](https://github.com/Rytass/WMS-Module/commit/c843f652))
+
+### 🧱 Updated Dependencies
+
+- Updated core to 0.15.1
+
+### ❤️ Thank You
+
+- Chia Yu Pai @fantasywind
+- Claude Opus 5.5
+- Luca
+
 ## 0.17.0 (2026-11-25)
 
 ### 🚀 Features
