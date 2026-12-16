@@ -3,7 +3,6 @@ import { Test } from '@nestjs/testing';
 import { GraphQLModule, GraphQLSchemaHost } from '@nestjs/graphql';
 import { ApolloDriver } from '@nestjs/apollo';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Client } from 'pg';
 import { DataSource, type DeepPartial } from 'typeorm';
 import { ExecutionResult, GraphQLSchema, graphql } from 'graphql';
 import {
@@ -14,9 +13,11 @@ import {
 import { WmsModuleGraphqlModule } from './graphql.module';
 import { LoaderService, createWmsLoaders } from './helpers';
 import type { WmsStockQueryName, WmsStockQueryScope } from './scope';
+import { createTestDatabase, type TestDatabase } from './testing';
 
 /**
- * `stockQueryScope` narrows the five stock read queries — items and totals —
+ * `stockQueryScope` narrows the five stock read queries and the two quantity
+ * fields (`Material.aggregatedStock`, `Loader.totalQuantity`) — items and totals —
  * and nothing else.
  *
  * Two apps share one database: one with a scope that keeps the stock at the
@@ -25,35 +26,10 @@ import type { WmsStockQueryName, WmsStockQueryScope } from './scope';
  * option existed. The scoped app must hide the other location's stock from the
  * queries, but not from the write path or direct service calls.
  *
- * Requires a reachable PostgreSQL; override with WMS_TEST_DB_* env vars.
+ * Both apps share one database from `createTestDatabase`, dropped in
+ * `afterAll`. Requires a reachable PostgreSQL; override with WMS_TEST_DB_* env
+ * vars.
  */
-const DB_HOST = process.env['WMS_TEST_DB_HOST'] ?? 'localhost';
-const DB_PORT = Number(process.env['WMS_TEST_DB_PORT'] ?? 5432);
-const DB_USER =
-  process.env['WMS_TEST_DB_USER'] ?? process.env['USER'] ?? 'postgres';
-const DB_PASS = process.env['WMS_TEST_DB_PASS'];
-const DB_NAME =
-  process.env['WMS_TEST_SCOPE_DB_NAME'] ?? 'wms_module_stock_query_scope_test';
-
-const resetDatabase = async (): Promise<void> => {
-  const client = new Client({
-    host: DB_HOST,
-    port: DB_PORT,
-    user: DB_USER,
-    password: DB_PASS,
-    database: 'postgres',
-  });
-
-  await client.connect();
-
-  try {
-    await client.query(`DROP DATABASE IF EXISTS "${DB_NAME}" WITH (FORCE)`);
-    await client.query(`CREATE DATABASE "${DB_NAME}"`);
-  } finally {
-    await client.end();
-  }
-};
-
 interface ScopeTestContext {
   readonly allowedLocationId?: string;
 }
@@ -80,21 +56,12 @@ const stockQueryScope: WmsStockQueryScope = (
 };
 
 const bootstrap = async (
+  database: TestDatabase,
   options: { readonly stockQueryScope?: WmsStockQueryScope } = {},
 ): Promise<INestApplication> => {
   const moduleRef = await Test.createTestingModule({
     imports: [
-      TypeOrmModule.forRoot({
-        type: 'postgres',
-        host: DB_HOST,
-        port: DB_PORT,
-        username: DB_USER,
-        password: DB_PASS,
-        database: DB_NAME,
-        autoLoadEntities: true,
-        synchronize: true,
-        uuidExtension: 'uuid-ossp',
-      }),
+      TypeOrmModule.forRoot(database.options),
       WmsModuleGraphqlModule.forRootAsync({
         useFactory: async () => ({}),
         defaultLoaderSerialId: 'DEFAULT',
@@ -121,6 +88,7 @@ const bootstrap = async (
 };
 
 describe('stockQueryScope (integration)', () => {
+  let database: TestDatabase | undefined;
   let scopedApp: INestApplication;
   let plainApp: INestApplication;
   let scopedSchema: GraphQLSchema;
@@ -163,10 +131,11 @@ describe('stockQueryScope (integration)', () => {
   };
 
   beforeAll(async () => {
-    await resetDatabase();
+    database = await createTestDatabase('stock_query_scope');
 
-    scopedApp = await bootstrap({ stockQueryScope });
-    plainApp = await bootstrap();
+    // Sequential: the first boot synchronizes the schema the second one reuses.
+    scopedApp = await bootstrap(database, { stockQueryScope });
+    plainApp = await bootstrap(database);
 
     scopedSchema = scopedApp.get(GraphQLSchemaHost).schema;
     plainSchema = plainApp.get(GraphQLSchemaHost).schema;
@@ -266,6 +235,7 @@ describe('stockQueryScope (integration)', () => {
   afterAll(async () => {
     await scopedApp?.close();
     await plainApp?.close();
+    await database?.drop();
   });
 
   beforeEach(() => {
@@ -373,6 +343,86 @@ describe('stockQueryScope (integration)', () => {
     expect(
       (other['stocks'] as ListResult['stocks']).items.map((s) => s.location.id),
     ).toEqual([outLocationId]);
+  });
+
+  const FIELD_QUERIES = `
+    query {
+      materials(offset: 0, limit: 100) {
+        items { key aggregatedStock { quantity location { id } } }
+      }
+      loaders(offset: 0, limit: 100, serialId: "DEFAULT") {
+        items { serialId totalQuantity }
+      }
+    }
+  `;
+
+  type FieldResult = {
+    materials: {
+      items: {
+        key: string;
+        aggregatedStock: { quantity: number; location: { id: string } }[];
+      }[];
+    };
+    loaders: { items: { serialId: string; totalQuantity: number }[] };
+  };
+
+  const aggregatedStockOf = (
+    data: FieldResult,
+    key: string,
+  ): FieldResult['materials']['items'][number]['aggregatedStock'] =>
+    found(
+      data.materials.items.find((m) => m.key === key),
+      `material ${key}`,
+    ).aggregatedStock;
+
+  it('Material.aggregatedStock and Loader.totalQuantity are narrowed too', async () => {
+    const plainData = (await dataOf(
+      plain(FIELD_QUERIES),
+    )) as unknown as FieldResult;
+
+    expect(aggregatedStockOf(plainData, 'SCOPE-MAT-OUT')).toHaveLength(1);
+    // Both receipts landed on the DEFAULT loader: 10 in scope + 5 outside.
+    expect(plainData.loaders.items.map((l) => l.totalQuantity)).toEqual([15]);
+    expect(scopeCalls).toEqual([]);
+
+    const scopedData = (await dataOf(
+      scoped(FIELD_QUERIES),
+    )) as unknown as FieldResult;
+
+    expect(
+      aggregatedStockOf(scopedData, 'SCOPE-MAT-IN').map((s) => s.location.id),
+    ).toEqual([inLocationId]);
+    expect(aggregatedStockOf(scopedData, 'SCOPE-MAT-OUT')).toEqual([]);
+    expect(scopedData.loaders.items.map((l) => l.totalQuantity)).toEqual([10]);
+    expect(new Set(scopeCalls)).toEqual(
+      new Set<WmsStockQueryName>([
+        'Material.aggregatedStock',
+        'Loader.totalQuantity',
+      ]),
+    );
+  });
+
+  it('the scoped read methods, called directly without a scope, see every row', async () => {
+    const stockService = scopedApp.get(StockService);
+
+    // findById(id) — the scope argument left out, as a consumer would.
+    await expect(stockService.findById(outStockId)).resolves.toMatchObject({
+      id: outStockId,
+    });
+
+    const [grouped, groupedTotal] =
+      await stockService.findManyGroupedByMaterialId({});
+
+    expect(groupedTotal).toBe(2);
+    expect(grouped).toHaveLength(2);
+
+    const [logs, logsTotal] = await stockService.findChangeLogs({});
+
+    expect(logsTotal).toBe(2);
+    expect(logs.map((l) => l.locationId).sort()).toEqual(
+      [inLocationId, outLocationId].sort(),
+    );
+    expect(scopeCalls).toEqual([]);
   });
 
   it('does not narrow the write path or direct service calls', async () => {
