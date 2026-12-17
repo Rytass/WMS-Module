@@ -76,7 +76,14 @@ export {
 export {
   InventoryActions,
   type InventoryActionItem,
+  type InventoryActionStock,
 } from './components/inventoryActions/utils';
+// The action drawers, for a host page that selects stocks from its own table
+// (must render inside `InventoryActionsProvider`).
+export {
+  default as InventoryActionDrawers,
+  type InventoryActionDrawersProps,
+} from './components/InventoryActionDrawers';
 export {
   INVENTORY_ACTION_OPERATIONS,
   INVENTORY_ACTION_DOCUMENT_NAMES,

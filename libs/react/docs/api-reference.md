@@ -761,6 +761,43 @@ drawer stays open and the form keeps its values so the operator can retry. `onEr
 that over. `createApolloClient()`'s `ErrorLink` deliberately skips these 15 documents so the
 same error is never shown twice.
 
+#### `InventoryActionDrawers`
+
+- Source: `components/InventoryActionDrawers/index.tsx`
+
+The drawer for whichever action `useInventoryActions().targetAction` holds, the same one
+`InventoryList` opens. Render it inside `InventoryActionsProvider` to run the lib's actions
+from a host page with its own stock table; see §13.15 of the integration guide.
+
+```ts
+interface InventoryActionDrawersProps {
+  open: boolean;
+  onClose: VoidFunction;                               // also called after success, or when opened with nothing selected
+  onSuccess?: (action: InventoryActions) => void;      // refetch a host-owned list here
+  setCurrentFilter?: Dispatch<SetStateAction<FilterValues | undefined>>; // ShipInventory only
+}
+```
+
+#### `InventoryActionStock`
+
+The fields `useAddInventories` and every action `condition` read. `AggregatedStockFragment`
+and `StockInActionsFragment` both satisfy it.
+
+```ts
+type InventoryActionStock = {
+  id: string;            // aggregated key: materialId|batchId|locationId|loaderId|status
+  quantity: number;
+  status: StockStatus;
+  vendorId?: string | null;
+  customerId?: string | null;
+  saleId?: string | null;
+  inspectionResult?: boolean | null;
+  material: { id: string; key: string };
+  batch: { key: string };
+  location: { key: string };
+};
+```
+
 #### `INVENTORY_ACTION_OPERATIONS` / `inventoryActionsForOperation`
 
 Maps each UI action to the GraphQL document it sends and the backend
@@ -1026,14 +1063,12 @@ in a smaller container is not officially supported (see §13.10 in the integrati
 
 ### Internal UI Components
 
-`PageTabs`, `FormActionButtons`, `Loading`, `InventoryActionDrawers`
+`PageTabs`, `FormActionButtons`, `Loading`
 
 ### Internal Hooks (not in barrel)
 
 The following hooks exist in source but are internal implementation details:
 
-- `useInventoryActions()` — reads `InventoryActionsContext`; used by page components internally
-- `useAddInventories()` — inventory selection logic
 - `useInventorySignature()` — per-inventory-item signature reader
 - `useDialog()` — opens the global confirmation dialog (requires `DialogProvider`)
 - `useModal()` — opens the global modal (requires `ModalProvider`)

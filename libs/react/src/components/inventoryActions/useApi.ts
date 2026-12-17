@@ -1,4 +1,4 @@
-import { useMemo, useCallback } from 'react';
+import { useMemo, useCallback, useContext } from 'react';
 import { flatten, groupBy } from 'lodash';
 import { Message } from '@mezzanine-ui/react';
 import { useQuery, useLazyQuery, useMutation } from '@apollo/client/react';
@@ -38,6 +38,26 @@ import { DeliverToCustomerFieldValues } from './fields/DeliverToCustomerField/ty
 import { ReturnFromCustomerFieldValues } from './fields/ReturnFromCustomerField/typing';
 import { useInventoryActions } from './useInventoryActions';
 import { useInventoryActionError } from './useInventoryActionError';
+import { InventoryActionDrawersEventsContext } from '../InventoryActionDrawers/context';
+
+/**
+ * Shared success path for every inventory action: toast, clear the lib's
+ * selection state, then tell the host (via `InventoryActionDrawers.onSuccess`)
+ * so a list the lib does not own can refetch.
+ */
+function useActionSuccess() {
+  const { targetAction, resetAll } = useInventoryActions();
+  const { onSuccess } = useContext(InventoryActionDrawersEventsContext);
+
+  return useCallback(() => {
+    Message.success(`${targetAction?.submitText}成功`);
+    resetAll();
+
+    if (targetAction) {
+      onSuccess?.(targetAction.id);
+    }
+  }, [onSuccess, resetAll, targetAction]);
+}
 
 const refetchQueriesAfterInventoryActions = [
   StocksGroupedByMaterialDocument,
@@ -94,7 +114,8 @@ export function useQueryAvailableLoaders(locationId?: string) {
 export function useCreateTransferInventory(
   inventoryList: StockInActionsFragment[],
 ) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [createTransferInventory] = useMutation(CreateTransferOrderDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -122,8 +143,7 @@ export function useCreateTransferInventory(
         });
 
         if (data?.createTransferOrder.id) {
-          Message.success(`${targetAction?.submitText}成功`);
-          resetAll();
+          onActionSuccess();
         }
       } catch (error) {
         handleError(error);
@@ -134,7 +154,7 @@ export function useCreateTransferInventory(
       createTransferInventory,
       inventoryList,
       inventorySignature,
-      resetAll,
+      onActionSuccess,
       targetAction,
     ],
   );
@@ -145,7 +165,8 @@ export function useCreateTransferInventory(
 }
 
 export function useHoldInventory(inventoryList: StockInActionsFragment[]) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [holdInventory] = useMutation(CreateHoldInventoryOrderDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -168,8 +189,7 @@ export function useHoldInventory(inventoryList: StockInActionsFragment[]) {
       });
 
       if (data?.createHoldInventoryOrder.id) {
-        Message.success(`${targetAction?.submitText}成功`);
-        resetAll();
+        onActionSuccess();
       }
     } catch (error) {
       handleError(error);
@@ -179,7 +199,7 @@ export function useHoldInventory(inventoryList: StockInActionsFragment[]) {
     holdInventory,
     inventoryList,
     inventorySignature,
-    resetAll,
+    onActionSuccess,
     targetAction,
   ]);
 
@@ -191,7 +211,8 @@ export function useHoldInventory(inventoryList: StockInActionsFragment[]) {
 export function useReleaseHoldInventory(
   inventoryList: StockInActionsFragment[],
 ) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [releaseHoldInventory] = useMutation(ReleaseDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -214,8 +235,7 @@ export function useReleaseHoldInventory(
       });
 
       if (data?.release) {
-        Message.success(`${targetAction?.submitText}成功`);
-        resetAll();
+        onActionSuccess();
       }
     } catch (error) {
       handleError(error);
@@ -225,7 +245,7 @@ export function useReleaseHoldInventory(
     inventoryList,
     inventorySignature,
     releaseHoldInventory,
-    resetAll,
+    onActionSuccess,
     targetAction,
   ]);
 
@@ -235,7 +255,8 @@ export function useReleaseHoldInventory(
 }
 
 export function useAllocateInventory(inventoryList: StockInActionsFragment[]) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [allocateInventory] = useMutation(
     CreateAllocateInventoryOrderDocument,
@@ -264,8 +285,7 @@ export function useAllocateInventory(inventoryList: StockInActionsFragment[]) {
         });
 
         if (data?.createAllocateInventoryOrder.id) {
-          Message.success(`${targetAction?.submitText}成功`);
-          resetAll();
+          onActionSuccess();
         }
       } catch (error) {
         handleError(error);
@@ -276,7 +296,7 @@ export function useAllocateInventory(inventoryList: StockInActionsFragment[]) {
       allocateInventory,
       inventoryList,
       inventorySignature,
-      resetAll,
+      onActionSuccess,
       targetAction,
     ],
   );
@@ -289,7 +309,8 @@ export function useAllocateInventory(inventoryList: StockInActionsFragment[]) {
 export function useDeallocateInventory(
   inventoryList: StockInActionsFragment[],
 ) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [deallocateInventory] = useMutation(DeallocateDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -312,8 +333,7 @@ export function useDeallocateInventory(
       });
 
       if (data?.deallocate) {
-        Message.success(`${targetAction?.submitText}成功`);
-        resetAll();
+        onActionSuccess();
       }
     } catch (error) {
       handleError(error);
@@ -323,7 +343,7 @@ export function useDeallocateInventory(
     deallocateInventory,
     inventoryList,
     inventorySignature,
-    resetAll,
+    onActionSuccess,
     targetAction,
   ]);
 
@@ -333,7 +353,7 @@ export function useDeallocateInventory(
 }
 
 export function useShipInventory(inventoryList: StockInActionsFragment[]) {
-  const { targetAction, resetAll } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [updateShipInventoryOrder] = useMutation(
     UpdateShipInventoryOrderDocument,
@@ -382,21 +402,14 @@ export function useShipInventory(inventoryList: StockInActionsFragment[]) {
           });
 
           if (data?.updateShipInventoryOrder.id) {
-            Message.success(`${targetAction?.submitText}成功`);
-            resetAll();
+            onActionSuccess();
           }
         }
       } catch (error) {
         handleError(error);
       }
     },
-    [
-      handleError,
-      inventoryList,
-      resetAll,
-      targetAction?.submitText,
-      updateShipInventoryOrder,
-    ],
+    [handleError, inventoryList, onActionSuccess, updateShipInventoryOrder],
   );
 
   return {
@@ -405,7 +418,8 @@ export function useShipInventory(inventoryList: StockInActionsFragment[]) {
 }
 
 export function useSplitBatch(inventory?: StockInActionsFragment) {
-  const { inventorySignature, targetAction, resetAll } = useInventoryActions();
+  const { inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [splitBatch] = useMutation(SplitBatchDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -432,21 +446,13 @@ export function useSplitBatch(inventory?: StockInActionsFragment) {
         });
 
         if (data?.splitBatch.id) {
-          Message.success(`${targetAction?.submitText}成功`);
-          resetAll();
+          onActionSuccess();
         }
       } catch (error) {
         handleError(error);
       }
     },
-    [
-      handleError,
-      currentUnitId,
-      inventory,
-      resetAll,
-      splitBatch,
-      targetAction?.submitText,
-    ],
+    [handleError, currentUnitId, inventory, onActionSuccess, splitBatch],
   );
 
   return {
@@ -455,7 +461,8 @@ export function useSplitBatch(inventory?: StockInActionsFragment) {
 }
 
 export function useMergeBatch(inventoryList: StockInActionsFragment[]) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [mergeBatch] = useMutation(MergeBatchDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -480,8 +487,7 @@ export function useMergeBatch(inventoryList: StockInActionsFragment[]) {
         });
 
         if (data?.mergeBatch.id) {
-          Message.success(`${targetAction?.submitText}成功`);
-          resetAll();
+          onActionSuccess();
         }
       } catch (error) {
         handleError(error);
@@ -492,7 +498,7 @@ export function useMergeBatch(inventoryList: StockInActionsFragment[]) {
       inventoryList,
       inventorySignature,
       mergeBatch,
-      resetAll,
+      onActionSuccess,
       targetAction,
     ],
   );
@@ -505,7 +511,8 @@ export function useMergeBatch(inventoryList: StockInActionsFragment[]) {
 export function useReclassifyInventory(
   inventoryList: StockInActionsFragment[],
 ) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [reclassifyInventory] = useMutation(ReclassifyInventoryOrderDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -530,8 +537,7 @@ export function useReclassifyInventory(
         });
 
         if (data?.reclassifyInventoryOrder.id) {
-          Message.success(`${targetAction?.submitText}成功`);
-          resetAll();
+          onActionSuccess();
         }
       } catch (error) {
         handleError(error);
@@ -542,7 +548,7 @@ export function useReclassifyInventory(
       inventoryList,
       inventorySignature,
       reclassifyInventory,
-      resetAll,
+      onActionSuccess,
       targetAction,
     ],
   );
@@ -553,7 +559,8 @@ export function useReclassifyInventory(
 }
 
 export function useTransferVendor(inventoryList: StockInActionsFragment[]) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [transferVendor] = useMutation(CreateTransferVendorOrderDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -578,8 +585,7 @@ export function useTransferVendor(inventoryList: StockInActionsFragment[]) {
         });
 
         if (data?.createTransferVendorOrder.id) {
-          Message.success(`${targetAction?.submitText}成功`);
-          resetAll();
+          onActionSuccess();
         }
       } catch (error) {
         handleError(error);
@@ -589,7 +595,7 @@ export function useTransferVendor(inventoryList: StockInActionsFragment[]) {
       handleError,
       inventoryList,
       inventorySignature,
-      resetAll,
+      onActionSuccess,
       targetAction,
       transferVendor,
     ],
@@ -601,7 +607,8 @@ export function useTransferVendor(inventoryList: StockInActionsFragment[]) {
 }
 
 export function useReturnVendor(inventoryList: StockInActionsFragment[]) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [returnVendor] = useMutation(ReturnTransferVendorOrderDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -627,8 +634,7 @@ export function useReturnVendor(inventoryList: StockInActionsFragment[]) {
         });
 
         if (data?.returnTransferVendorOrder) {
-          Message.success(`${targetAction?.submitText}成功`);
-          resetAll();
+          onActionSuccess();
         }
       } catch (error) {
         handleError(error);
@@ -638,7 +644,7 @@ export function useReturnVendor(inventoryList: StockInActionsFragment[]) {
       handleError,
       inventoryList,
       inventorySignature,
-      resetAll,
+      onActionSuccess,
       returnVendor,
       targetAction,
     ],
@@ -650,7 +656,8 @@ export function useReturnVendor(inventoryList: StockInActionsFragment[]) {
 }
 
 export function useQualityInspection(inventoryList: StockInActionsFragment[]) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [qualityInspect] = useMutation(InspectMaterialsDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -677,8 +684,7 @@ export function useQualityInspection(inventoryList: StockInActionsFragment[]) {
         });
 
         if (data?.inspectMaterials.id) {
-          Message.success(`${targetAction?.submitText}成功`);
-          resetAll();
+          onActionSuccess();
         }
       } catch (error) {
         handleError(error);
@@ -689,7 +695,7 @@ export function useQualityInspection(inventoryList: StockInActionsFragment[]) {
       inventoryList,
       inventorySignature,
       qualityInspect,
-      resetAll,
+      onActionSuccess,
       targetAction,
     ],
   );
@@ -700,7 +706,8 @@ export function useQualityInspection(inventoryList: StockInActionsFragment[]) {
 }
 
 export function useTransferCustomer(inventoryList: StockInActionsFragment[]) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [transferCustomer] = useMutation(CreateTransferCustomerOrderDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -725,8 +732,7 @@ export function useTransferCustomer(inventoryList: StockInActionsFragment[]) {
         });
 
         if (data?.createTransferCustomerOrder.id) {
-          Message.success(`${targetAction?.submitText}成功`);
-          resetAll();
+          onActionSuccess();
         }
       } catch (error) {
         handleError(error);
@@ -736,7 +742,7 @@ export function useTransferCustomer(inventoryList: StockInActionsFragment[]) {
       handleError,
       inventoryList,
       inventorySignature,
-      resetAll,
+      onActionSuccess,
       targetAction,
       transferCustomer,
     ],
@@ -748,7 +754,8 @@ export function useTransferCustomer(inventoryList: StockInActionsFragment[]) {
 }
 
 export function useReturnCustomer(inventoryList: StockInActionsFragment[]) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [returnCustomer] = useMutation(ReturnTransferCustomerOrderDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -774,8 +781,7 @@ export function useReturnCustomer(inventoryList: StockInActionsFragment[]) {
         });
 
         if (data?.returnTransferCustomerOrder) {
-          Message.success(`${targetAction?.submitText}成功`);
-          resetAll();
+          onActionSuccess();
         }
       } catch (error) {
         handleError(error);
@@ -785,7 +791,7 @@ export function useReturnCustomer(inventoryList: StockInActionsFragment[]) {
       handleError,
       inventoryList,
       inventorySignature,
-      resetAll,
+      onActionSuccess,
       returnCustomer,
       targetAction,
     ],
@@ -797,7 +803,8 @@ export function useReturnCustomer(inventoryList: StockInActionsFragment[]) {
 }
 
 export function useScrapInventory(inventoryList: StockInActionsFragment[]) {
-  const { targetAction, inventorySignature, resetAll } = useInventoryActions();
+  const { targetAction, inventorySignature } = useInventoryActions();
+  const onActionSuccess = useActionSuccess();
   const handleError = useInventoryActionError();
   const [scrapInventory] = useMutation(ScrapeMaterialsDocument, {
     refetchQueries: refetchQueriesAfterInventoryActions,
@@ -820,8 +827,7 @@ export function useScrapInventory(inventoryList: StockInActionsFragment[]) {
       });
 
       if (data?.scrapeMaterials.id) {
-        Message.success(`${targetAction?.submitText}成功`);
-        resetAll();
+        onActionSuccess();
       }
     } catch (error) {
       handleError(error);
@@ -830,7 +836,7 @@ export function useScrapInventory(inventoryList: StockInActionsFragment[]) {
     handleError,
     inventoryList,
     inventorySignature,
-    resetAll,
+    onActionSuccess,
     scrapInventory,
     targetAction,
   ]);

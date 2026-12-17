@@ -136,9 +136,31 @@ export enum InventoryActions {
   ScrapInventory = 'ScrapInventory',
 }
 
+/**
+ * The fields of a stock row that the inventory-action flow reads: the action
+ * `condition`s and `useAddInventories`. Both `AggregatedStockFragment` and
+ * `StockInActionsFragment` satisfy it, so a host can hand in rows from its own
+ * query as long as they carry these fields. `id` is the aggregated group key
+ * `materialId|batchId|locationId|loaderId|status` that `aggregatedStocks` returns.
+ */
+export type InventoryActionStock = Pick<
+  AggregatedStockFragment,
+  | 'id'
+  | 'quantity'
+  | 'status'
+  | 'vendorId'
+  | 'customerId'
+  | 'saleId'
+  | 'inspectionResult'
+> & {
+  material: Pick<AggregatedStockFragment['material'], 'id' | 'key'>;
+  batch: Pick<AggregatedStockFragment['batch'], 'key'>;
+  location: Pick<AggregatedStockFragment['location'], 'key'>;
+};
+
 export type InventoryActionItem = Omit<DropdownOption, 'id'> & {
   id: InventoryActions;
-  condition: (stock: AggregatedStockFragment) => boolean;
+  condition: (stock: InventoryActionStock) => boolean;
   title: string;
   submitText: string;
   needSameMaterial?: boolean;
@@ -147,72 +169,72 @@ export type InventoryActionItem = Omit<DropdownOption, 'id'> & {
 
 export function inventoryActionsEnableStatus(
   action: InventoryActions,
-): (stock: AggregatedStockFragment) => boolean {
-  const isPositionChanging = (stock: AggregatedStockFragment) =>
+): (stock: InventoryActionStock) => boolean {
+  const isPositionChanging = (stock: InventoryActionStock) =>
     [StockStatus.IN_TRANSFER, StockStatus.IN_SHIPMENT].includes(stock.status) ||
     !!stock.vendorId ||
     !!stock.customerId;
 
-  const isLocked = (stock: AggregatedStockFragment) =>
+  const isLocked = (stock: InventoryActionStock) =>
     stock.status === StockStatus.HELD;
 
   switch (action) {
     case InventoryActions.CreateTransferInventory:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         !isPositionChanging(stock) && !isLocked(stock);
 
     case InventoryActions.HoldInventory:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         !isPositionChanging(stock) && !isLocked(stock);
 
     case InventoryActions.ReleaseInventoryHold:
-      return (stock: AggregatedStockFragment) => isLocked(stock);
+      return (stock: InventoryActionStock) => isLocked(stock);
 
     case InventoryActions.AllocateInventory:
-      return (stock: AggregatedStockFragment) => !isPositionChanging(stock);
+      return (stock: InventoryActionStock) => !isPositionChanging(stock);
 
     case InventoryActions.DeallocateInventory:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         !isPositionChanging(stock) && !!stock.saleId;
 
     case InventoryActions.ShipInventory:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         !isPositionChanging(stock) && !isLocked(stock);
 
     case InventoryActions.SplitBatch:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         !isPositionChanging(stock) && !isLocked(stock);
 
     case InventoryActions.MergeBatch:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         !isPositionChanging(stock) && !isLocked(stock);
 
     case InventoryActions.ReclassifyInventory:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         !isPositionChanging(stock) && !isLocked(stock);
 
     case InventoryActions.TransferToVendor:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         !isPositionChanging(stock) && !isLocked(stock);
 
     case InventoryActions.ReturnFromVendor:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         isPositionChanging(stock) && !!stock.vendorId;
 
     case InventoryActions.QualityInspection:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         !isPositionChanging(stock) && isNull(stock.inspectionResult);
 
     case InventoryActions.DeliverToCustomer:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         !isPositionChanging(stock) && !isLocked(stock);
 
     case InventoryActions.ReturnFromCustomer:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         isPositionChanging(stock) && !!stock.customerId;
 
     case InventoryActions.ScrapInventory:
-      return (stock: AggregatedStockFragment) =>
+      return (stock: InventoryActionStock) =>
         !isPositionChanging(stock) && !isLocked(stock);
 
     default:
