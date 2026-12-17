@@ -23,6 +23,7 @@ Target audience: engineers integrating WMS into a new product who want a working
 12. [Known issues & roadmap](#12-known-issues--roadmap)
 13. [Integrating into an existing NestJS / Next.js project](#13-integrating-into-an-existing-nestjs--nextjs-project)
     - [13.14 GraphQL type name conflicts](#1314-graphql-type-name-conflicts)
+    - [13.15 Running inventory actions from your own stock page](#1315-running-inventory-actions-from-your-own-stock-page)
 14. [Reference implementation (`wms-standalone`)](#14-reference-implementation-wms-standalone)
 
 ---
@@ -1642,6 +1643,77 @@ The viable options are the same as those described in §13.1:
 
 This is the same fundamental single-`GraphQLModule` constraint discussed in §13.1. Running
 both APIs in the same process is not supported in 0.1.x.
+
+### 13.15 Running inventory actions from your own stock page
+
+A host that replaces `InventoryList` with its own stock page can still open the lib's
+action drawers (hold, release, split, merge, …). The drawers, the selection state and the
+deployment switches are the same ones `InventoryList` uses, so a disabled action stays
+unreachable and the forms, unit handling and validation stay in step with the lib.
+
+```tsx
+import {
+  InventoryActionDrawers,
+  useAddInventories,
+  useInventoryActions,
+  type InventoryActionItem,
+  type InventoryActionStock,
+} from '@rytass/wms-module-react';
+
+function HostStockPage({ rows, refetch }: { rows: InventoryActionStock[]; refetch: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<InventoryActionStock[]>([]);
+  const { availableActionOptions, setTargetAction } = useInventoryActions();
+  const addInventories = useAddInventories();
+
+  const runAction = (action: InventoryActionItem) => {
+    setTargetAction(action);
+    addInventories({
+      targetStocks: selected,
+      currentAction: action,
+      onAddSuccess: () => setOpen(true),
+    });
+  };
+
+  return (
+    <>
+      {/* your table, with row selection feeding `setSelected` */}
+      {availableActionOptions.map((action) => (
+        <button key={action.id} onClick={() => runAction(action)}>{action.name}</button>
+      ))}
+      <InventoryActionDrawers
+        open={open}
+        onClose={() => setOpen(false)}
+        onSuccess={() => refetch()}
+      />
+    </>
+  );
+}
+```
+
+The page must render inside `InventoryActionsProvider` (see §8.2).
+
+**What to hand `useAddInventories`.** It takes `InventoryActionStock[]`: the fields it and
+the action conditions read.
+
+| Field | Used for |
+|---|---|
+| `id` | The aggregated key `materialId\|batchId\|locationId\|loaderId\|status`, exactly as `aggregatedStocks` returns it. The drawer reloads each row by this key. |
+| `quantity` | Default and maximum quantity, in the material's default unit. |
+| `status`, `vendorId`, `customerId`, `saleId`, `inspectionResult` | Whether the chosen action applies to the row (`InventoryActionItem.condition`). |
+| `material.id`, `material.key` | Same-material checks, error messages. |
+| `batch.key`, `location.key` | Error messages. |
+
+If your rows come from your own query, select these fields there, or load them by key with
+the exported `AggregatedStocksForInventoryActionsDocument` (`ids: [...]`). The drawer shows
+the row data it reloads by `id`, not the objects you passed, so only these fields matter.
+
+**Refreshing your list.** On success the lib refetches its own `aggregatedStocks` queries
+through Apollo's `refetchQueries`. A list loaded by your own query or client is not
+refreshed by that, so refetch it in `onSuccess`, which receives the action that ran. After
+a success the lib clears its selection and calls `onClose`.
+
+**Errors** go through `InventoryActionsProvider`'s `onError` as they do on `InventoryList`.
 
 
 ## 14. Reference implementation (`wms-standalone`)

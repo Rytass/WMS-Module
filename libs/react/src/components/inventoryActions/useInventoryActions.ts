@@ -5,12 +5,10 @@ import {
   InventoryActionsContext,
   InventoryActionsContextValues,
 } from './InventoryActionsContext';
-import {
-  StockInActionsFragment,
-  AggregatedStockFragment,
-} from '../../graphql/generated/.graphql';
+import { StockInActionsFragment } from '../../graphql/generated/.graphql';
 import {
   InventoryActionItem,
+  InventoryActionStock,
   getQuantityWithUnitId,
   getMaterialUnitOptions,
   getUnitName,
@@ -33,7 +31,7 @@ export const useAddInventories = () => {
       currentAction,
       onAddSuccess,
     }: {
-      targetStocks: AggregatedStockFragment[];
+      targetStocks: InventoryActionStock[];
       currentAction: InventoryActionItem | null;
       onAddSuccess: VoidFunction;
     }) => {
